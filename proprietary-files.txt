@@ -15,7 +15,3 @@ odm/lib64/camera/plugins/com.xiaomi.plugin.extendbuffer.so
 odm/lib64/camera/plugins/com.xiaomi.plugin.facecolor.so
 odm/lib64/camera/plugins/com.xiaomi.plugin.mileicafilter.so
 odm/lib64/libFaceColor.so
-
-# vendor - from myron OS4.0.6.0.XPMCNXM
-odm/lib64/libmialgoengine_custom.so|5a3374ba3ff03eb45c4d3ce6056de7570d3c0baa|fe8b1a63e3ddbc972aa67e0211db26e3f8132692
-odm/lib64/libmicamera_adapter.so|9053682a80a84a130796482325f992fe46d48379|b10cbc4ee53c2e417e9c0b51b83f0fe2a331ced0
