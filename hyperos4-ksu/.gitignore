@@ -1,0 +1,24 @@
+# Working directories and temporary disk images
+work_dir/
+inputs/
+out/
+*.sparseimage
+*.dmg
+
+# Proprietary binaries and packages (never commit)
+*.apk
+*.so
+*.bin
+*.dlc
+*.zip
+*.img
+
+# Signing keys and keystores (never commit)
+*.jks
+*.keystore
+*.pk8
+*.pem
+*.p12
+
+# OS metadata
+.DS_Store
