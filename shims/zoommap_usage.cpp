@@ -10,12 +10,12 @@
 #include <hardware/gralloc.h>
 #include <jni.h>
 #include <log/log.h>
-#include <surfacetexture/LegacySurfaceTexture.h>
+#include <surfacetexture/SurfaceTexture.h>
 #include <utils/Errors.h>
 #include <utils/StrongPointer.h>
 
 namespace android {
-sp<LegacySurfaceTexture> SurfaceTexture_getSurfaceTexture(JNIEnv* env, jobject thiz);
+sp<SurfaceTexture> SurfaceTexture_getSurfaceTexture(JNIEnv* env, jobject thiz);
 }
 
 namespace {

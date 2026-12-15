@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: lolipuru <banstellazz@gmail.com>
+Date: Mon, 14 Dec 2026 00:25:00 +0700
+Subject: [PATCH 19/19] Remove restricted permission toast
+
+how the fuck did i forget, quick patch btw.
+---
+ smali/com/android/camera/a$c.smali | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/smali/com/android/camera/a$c.smali b/smali/com/android/camera/a$c.smali
+index 0000000..1111111 100644
+--- a/smali/com/android/camera/a$c.smali
++++ b/smali/com/android/camera/a$c.smali
+@@ -79,10 +79,6 @@
+     goto/16 :goto_1
+ 
+     :pswitch_1
+-    const v0, 0x7f140ce1
+-
+-    invoke-static {v3, v0}, LF1/o4;->g(Landroid/app/Activity;I)V
+-
+     return-void
+ 
+     :pswitch_2
