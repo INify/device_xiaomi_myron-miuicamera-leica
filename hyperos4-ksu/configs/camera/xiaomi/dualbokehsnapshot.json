@@ -216,6 +216,10 @@
                 "NodeInstance": "CapbeautydeformationInstance0"
             },
             {
+                "NodeName": "com.xiaomi.plugin.facecolor",
+                "NodeInstance": "FaceColorInstance0"
+            },
+            {
                 "NodeName": "com.xiaomi.plugin.portraitrepair",
                 "NodeInstance": "PortraitRepairInstance0",
                 "NodeProperty": [
@@ -897,6 +901,18 @@
                 "SrcPort": {
                     "PortId": 0,
                     "NodeInstance": "PortraitRepairInstance0",
+                    "PortFormat": "YUV420_NV12"
+                },
+                "DstPort": {
+                    "PortId": 0,
+                    "NodeInstance": "FaceColorInstance0",
+                    "PortFormat": "YUV420_NV12"
+                }
+            },
+            {
+                "SrcPort": {
+                    "PortId": 0,
+                    "NodeInstance": "FaceColorInstance0",
                     "PortFormat": "YUV420_NV12"
                 },
                 "DstPort": {

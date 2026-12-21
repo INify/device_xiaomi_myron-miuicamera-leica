@@ -250,6 +250,10 @@
                 "NodeInstance": "FusionInstance0"
             },
             {
+                "NodeName": "com.xiaomi.plugin.facecolor",
+                "NodeInstance": "FaceColorInstance0"
+            },
+            {
                 "NodeName": "com.xiaomi.plugin.ldc",
                 "NodeInstance": "LDCInstance0"
             },
@@ -878,6 +882,22 @@
                 "SrcPort": {
                     "PortId": 0,
                     "NodeInstance": "PortraitRepairInstance0",
+                    "PortFormat": "YUV420_NV12",
+                    "PortFollowType": 2,
+                    "FollowPortId": 0
+                },
+                "DstPort": {
+                    "PortId": 0,
+                    "NodeInstance": "FaceColorInstance0",
+                    "PortFormat": "YUV420_NV12",
+                    "PortFollowType": 2,
+                    "FollowPortId": 0
+                }
+            },
+            {
+                "SrcPort": {
+                    "PortId": 0,
+                    "NodeInstance": "FaceColorInstance0",
                     "PortFormat": "YUV420_NV12",
                     "PortFollowType": 2,
                     "FollowPortId": 0

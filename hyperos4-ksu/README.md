@@ -61,6 +61,25 @@ chmod +x ./build_ksu_module.sh
 
 Install the generated ZIP in KernelSU Manager (or `ksud module install`) and reboot.
 
+### Upgrading to Xiaomi 17 CN `MiuiCamera 6.7.000710.0` (`OS4.0.8.0.XPCCNXM`) & `FaceColor` Restoration
+
+- **`FaceColor` ODM Pipeline (included in `configs/camera/`)**:
+  - Added `enableFaceColor=1` to `camxoverridesettings.txt` and wired `FaceColorInstance0` (`com.xiaomi.plugin.facecolor`) into `satsnapshot.json` (`PortraitRepairInstance0 -> FaceColorInstance0 -> LDCInstance0` on `PortId 0`, leaving UltraHDR GainMap `PortId 1` intact) and `dualbokehsnapshot.json` (`PortraitRepairInstance0 -> FaceColorInstance0 -> CapbeautyInstance0`).
+  - Hot A/B toggle without reboot: `setprop persist.vendor.camera.facecolor.enabled 0` (or `1`).
+- **Automated `6.7.000710.0` Patcher (`patch_miuicamera_6.7.000710.py`)**:
+  - Maps all 12 Leica / Master-lens (`28/35/50/75/135mm`) overrides onto `com.mi.device.Myron`, splitting patched `Myron` into `classes12.dex` so `classes4.dex` stays under the 65,535 `method_id` ceiling.
+  - Patches `x6.e.o()` in `classes.dex` so Street mode (`mode=225`) automatically falls back from `roleId=65` (absent on `myron` HAL) to SAT `roleId=60` (`x6.e.w()`), fixing the Street mode crash.
+  - Preserves original `STORED` DEX/SO entries, page-aligns with `zipalign -p 4`, and signs with v1+v2+v3 (`--v4-signing-enabled false`).
+  - **Upgrade note (`nomount` + `package_cache`)**: When bumping `versionCode` under `nomount`, deleting `/data/system/package_cache/*/*MiuiCamera*` while `nomount` redirects `/product/priv-app/MiuiCamera/MiuiCamera.apk` can trigger a duplicate-dentry parse failure (`Split name null defined more than once`). Temporarily bind-mount the upgraded APK for one boot via `post-fs-data.sh` to regenerate `package_cache`, then move the APK back under `product/priv-app/MiuiCamera/` for `nomount` (which is immune to KernelSU app-UID `umount`).
+
+```bash
+python3 ./patch_miuicamera_6.7.000710.py \
+  --input ./inputs/MiuiCamera_6.7.000710.0_cn.apk \
+  --output ./MiuiCamera_6.7.000710.0_myron_signed.apk \
+  --keystore /path/to/local.jks \
+  --ks-pass android --key-alias leicaport
+```
+
 ### Credits
 - **Upstream author:** [`lolipuru`](https://github.com/lolipuru) (`Instantnoodlep`) — [`device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica)
 - **Pudding vendor blobs:** [`xiaomi-pudding/vendor_xiaomi_pudding`](https://gitlab.com/xiaomi-pudding/vendor_xiaomi_pudding)
@@ -123,6 +142,25 @@ chmod +x ./build_ksu_module.sh
 ```
 
 脚本会自动完成动态库偏移修补、`apktool d -r` 反编译、应用 5 个补丁、`apktool b` 回编、`zipalign` 对齐、使用 `keytool` 现场生成一次性测试密钥并签名、打包 KernelSU 模块 ZIP 并自动清理临时镜像与密钥。将生成的 ZIP 刷入 KernelSU 后重启即可生效。
+
+### 升级小米 17 CN 新版 `MiuiCamera 6.7.000710.0`（`OS4.0.8.0.XPCCNXM`）与 `FaceColor` 恢复
+
+- **`FaceColor` 底层管线恢复（已同步至 `configs/camera/`）**：
+  - 在 `camxoverridesettings.txt` 中开启 `enableFaceColor=1`，并在 `satsnapshot.json`（仅在 `PortId 0` 接入 `PortraitRepairInstance0 -> FaceColorInstance0 -> LDCInstance0`，保持 UltraHDR GainMap `PortId 1` 不变）与 `dualbokehsnapshot.json`（`PortraitRepairInstance0 -> FaceColorInstance0 -> CapbeautyInstance0`）中接入 `com.xiaomi.plugin.facecolor`。
+  - 支持免重启热切换对比：`setprop persist.vendor.camera.facecolor.enabled 0`（或 `1`）。
+- **新版 `6.7.000710.0` 一键移植脚本（`patch_miuicamera_6.7.000710.py`）**：
+  - 将全部 12 处徕卡与大师镜头（`28/35/50/75/135mm`）配置覆写到 `com.mi.device.Myron`，并将修改后的 `Myron` 拆分至独立 `classes12.dex` 以避开 `classes4.dex` 的 65,535 方法数上限。
+  - 修补 `classes.dex` 中的 `x6.e.o()`：当 `myron` HAL 缺失街拍专用 `roleId=65`（返回 `-1`）时自动回退至 SAT 逻辑镜头 `roleId=60`（`x6.e.w()`），彻底修复街拍模式（`mode=225`）闪退。
+  - 保留原包 `STORED` 布局，执行 `zipalign -p 4` 页对齐并以 v1+v2+v3 签名（禁用 v4）。
+  - **`nomount` 跨版本升级提示**：在 `nomount` 接管 `/product/priv-app/MiuiCamera/MiuiCamera.apk` 时若直接删除 `/data/system/package_cache/*/*MiuiCamera*`，会因重复目录项触发 PMS 报 `Split name null defined more than once`。升级大版本时可先通过 `post-fs-data.sh` 单次 `mount --bind` 启动以刷新 `package_cache`，再移回模块 `product/priv-app/MiuiCamera/` 由 `nomount` 接管（避免被 KernelSU 对应用 UID `umount`）。
+
+```bash
+python3 ./patch_miuicamera_6.7.000710.0.py \
+  --input ./inputs/MiuiCamera_6.7.000710.0_cn.apk \
+  --output ./MiuiCamera_6.7.000710.0_myron_signed.apk \
+  --keystore /path/to/local.jks \
+  --ks-pass android --key-alias leicaport
+```
 
 ### 致谢
 - **上游作者：** [`lolipuru`](https://github.com/lolipuru)（`Instantnoodlep`）— [`device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica)

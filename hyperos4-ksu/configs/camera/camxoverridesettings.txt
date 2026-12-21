@@ -715,3 +715,6 @@ isLeicaTriggerNeeded=TRUE
 # PPSM Team Controlled
 # No modifications are permitted below this section.
 ########################################################
+
+# FaceColor
+enableFaceColor=1
