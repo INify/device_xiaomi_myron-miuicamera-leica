@@ -61,6 +61,32 @@ chmod +x ./hyperos4-ksu/build_ksu_module.sh
 
 Install the generated ZIP in KernelSU Manager (or `ksud module install`) and reboot.
 
+### Upgrading to Xiaomi 17 CN `MiuiCamera 6.7.000710.0` (`OS4.0.8.0.XPCCNXM`) & `FaceColor` Restoration
+
+- **`FaceColor` ODM Pipeline (`hyperos4-ksu/configs/camera/`)**:
+  - Enabled `enableFaceColor=1` in `camxoverridesettings.txt` and wired `com.xiaomi.plugin.facecolor` into `satsnapshot.json` and `dualbokehsnapshot.json`.
+  - Hot A/B toggle: `setprop persist.vendor.camera.facecolor.enabled 0` (or `1`).
+- **Automated `6.7.000710.0` Patcher (`hyperos4-ksu/patch_miuicamera_6.7.000710.py`)**:
+  - Maps all 12 Leica / Master-lens (`28/35/50/75/135mm`) overrides onto `com.mi.device.Myron` (split into `classes12.dex`) and patches `x6.e.o()` in `classes.dex` to fall back from `roleId=65` to `roleId=60` (fixes Street mode crash).
+
+### Merged Hidden Feature Unlocks & Boot Toggles (v1.1.0)
+
+Standalone Vector unlock hooks and `poco_camera_hidden_toggles` are now merged into this single KernelSU module:
+
+- **In `hyperos4-ksu/patch_miuicamera_6.7.000710.py` (smali patches)**:
+  - **SuperMoon (`188`)**: `Myron.z6()` → `true` (`classes12.dex`).
+  - **Cinematic mode (`227`)**: `Myron.D2()` → `true` (`classes12.dex`).
+  - **ID Card capture (`182`)**: `Te.b.V0()` → `true` in-place (`classes4.dex`, bypasses global/EEA `Te.b.G()` gate).
+  - **OCR text extraction**: `Te.b.n1()` → `true` in-place (`classes4.dex`).
+  - **Hidden Leica & CN check-in/tag watermarks**: adds `com.android.camera.compat.WmUnlock` and guards all 10 `LRg/{u..D};` predicates in `classes5.dex` to keep IDs `2, 88–92, 104, 111` (Leica) and `9, 10, 11` (tag / 打卡水印).
+- **In `hyperos4-ksu/module_scripts/{common.sh,post-fs-data.sh,service.sh}`** (bundled by `build_ksu_module.sh`):
+  - Sets `camera.lab.options=true` (Lab Options) and `camera.feature.isSupportIdPhoto=true` (ID Photo) via `resetprop` at `post-fs-data` and `boot_completed`.
+  - Unpacks missing `assets/watermarks/leica/{2,88..92,104,111}/*` and `assets/watermarks/tag/*` directly from the installed `MiuiCamera.apk` on boot (zero proprietary assets stored in the repo).
+- **Explicitly excluded (verified broken or redundant on `myron`)**:
+  - AI Composition (`168`) / Posture Guide (`libHawk.so` mismatch exit + CN cloud `avatar-ai.sec.miui.com`), video watermark (`watermarkV2.so` HAL lacks support), Magic Clone (`185`, missing `libfenshen_snpe.so`), `camera.photo.manually.focus.enabled` (`isEvFocusSeparated()` already `true` on `myron`), `camera.debug.preview.10bit` (already `true`), `highDynamicColor.forceEnable`, and `ev.adjust.rect.enabled`.
+
+See [`hyperos4-ksu/README.md`](hyperos4-ksu/README.md) for full details and usage commands.
+
 ### Credits
 - **Upstream author:** [`lolipuru`](https://github.com/lolipuru) (`Instantnoodlep`) — [`device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica)
 - **Pudding vendor blobs:** [`xiaomi-pudding/vendor_xiaomi_pudding`](https://gitlab.com/xiaomi-pudding/vendor_xiaomi_pudding)
@@ -123,6 +149,29 @@ chmod +x ./hyperos4-ksu/build_ksu_module.sh
 ```
 
 脚本会自动完成动态库偏移修补、`apktool d -r` 反编译、应用 5 个补丁、`apktool b` 回编、`zipalign` 对齐、使用 `keytool` 现场生成一次性测试密钥并签名、打包 KernelSU 模块 ZIP 并自动清理临时镜像与密钥。将生成的 ZIP 刷入 KernelSU 后重启即可生效。
+
+### 升级小米 17 CN `MiuiCamera 6.7.000710.0`（`OS4.0.8.0.XPCCNXM`）与 `FaceColor` 恢复
+
+- **`FaceColor` 底层管线（`hyperos4-ksu/configs/camera/`）**：在 `camxoverridesettings.txt` 开启 `enableFaceColor=1`，并将 `com.xiaomi.plugin.facecolor` 接入 `satsnapshot.json` 与 `dualbokehsnapshot.json`（支持 `setprop persist.vendor.camera.facecolor.enabled 0/1` 热切换）。
+- **一键移植脚本（`hyperos4-ksu/patch_miuicamera_6.7.000710.py`）**：将 12 处徕卡/大师镜头覆写拆分至 `classes12.dex`，并修补 `classes.dex` 的 `x6.e.o()`（`roleId=65→60`）修复街拍闪退。
+
+### 已合并的隐藏功能解锁与启动开关（v1.1.0）
+
+原独立的 Vector 解锁模块与 `poco_camera_hidden_toggles` 已全部合并进本单一 KernelSU 模块：
+
+- **`hyperos4-ksu/patch_miuicamera_6.7.000710.py`（smali 补丁）**：
+  - **超级月亮 (`188`)**：`Myron.z6()` → `true`（`classes12.dex`）。
+  - **电影模式 (`227`)**：`Myron.D2()` → `true`（`classes12.dex`）。
+  - **拍身份证 (`182`)**：原地修补 `Te.b.V0()` → `true`（`classes4.dex`，绕过非国行 `Te.b.G()` 限制）。
+  - **OCR 提取文字**：原地修补 `Te.b.n1()` → `true`（`classes4.dex`）。
+  - **隐藏徕卡水印与打卡水印**：在 `classes5.dex` 新增 `com.android.camera.compat.WmUnlock`，并保护 `LRg/{u..D};` 共 10 个过滤器保留 ID `2, 88–92, 104, 111`（徕卡）及 `9, 10, 11`（打卡水印）。
+- **`hyperos4-ksu/module_scripts/{common.sh,post-fs-data.sh,service.sh}`**（由 `build_ksu_module.sh` 自动打包）：
+  - 在 `post-fs-data` 与开机完成后通过 `resetprop` 设置 `camera.lab.options=true`（实验室选项）与 `camera.feature.isSupportIdPhoto=true`（证件照）。
+  - 缺少水印资源时自动从已安装的 `MiuiCamera.apk` 解压对应 `leica`/`tag` 资源到 `/data/data/com.android.camera/files/watermarks/`（仓库不存放闭源资源）。
+- **已验证并刻意排除的项**：
+  - AI 帮拍 (`168`) / 姿势引导构图（`libHawk.so` 机型/版本不匹配退出 + 国行云端依赖）、视频水印（`watermarkV2.so` 不支持）、魔法分身 (`185`，缺 `libfenshen_snpe.so`)、`camera.photo.manually.focus.enabled`（`myron` 原生 `isEvFocusSeparated()` 已为 `true`）、`camera.debug.preview.10bit`（原生已为 `true`）、`highDynamicColor.forceEnable`、`ev.adjust.rect.enabled`。
+
+完整说明与构建命令见 [`hyperos4-ksu/README.md`](hyperos4-ksu/README.md)。
 
 ### 致谢
 - **上游作者：** [`lolipuru`](https://github.com/lolipuru)（`Instantnoodlep`）— [`device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica)
