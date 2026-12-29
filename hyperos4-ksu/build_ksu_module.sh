@@ -13,8 +13,8 @@ LIB_LEICAFILTER=""
 PUDDING_ODM_DIR=""
 OUT_ZIP="./myron-leica-camera-hyperos4-ksu.zip"
 WORK_DIR="./work_dir"
-MODULE_VERSION="v1.0.2"
-MODULE_VERSION_CODE="102"
+MODULE_VERSION="v1.1.0"
+MODULE_VERSION_CODE="110"
 
 usage() {
   cat <<'EOF'
@@ -322,6 +322,12 @@ fi
 # Copy SELinux policy rules
 cp "$SCRIPT_DIR/sepolicy.rule" "$MOD_STAGE/sepolicy.rule"
 
+# Copy merged hidden-feature toggle & watermark extraction scripts
+for script_name in common.sh post-fs-data.sh service.sh; do
+  cp "$SCRIPT_DIR/module_scripts/$script_name" "$MOD_STAGE/$script_name"
+  chmod 0755 "$MOD_STAGE/$script_name"
+done
+
 # Module metadata & installer scripts
 cat > "$MOD_STAGE/module.prop" <<EOF
 id=myron_leica_camera
@@ -329,7 +335,7 @@ name=Myron Leica Camera Port (HyperOS 4.0)
 version=${MODULE_VERSION}
 versionCode=${MODULE_VERSION_CODE}
 author=lolipuru / HyperOS4-KSU-port
-description=Leica camera port for Poco F8 Ultra (myron) on HyperOS 4.0 (patched MiuiCamera + odm libs/configs + SELinux rules)
+description=Leica camera port for Poco F8 Ultra (myron) on HyperOS 4.0 (patched MiuiCamera + hidden modes/watermarks/lab/ID photo toggles + odm libs/configs + SELinux rules)
 EOF
 
 cat > "$MOD_STAGE/customize.sh" <<'EOF'
@@ -337,6 +343,9 @@ ui_print "- Installing Myron Leica Camera Port for HyperOS 4.0"
 set_perm_recursive "$MODPATH/product" 0 0 0755 0644 u:object_r:system_file:s0
 set_perm_recursive "$MODPATH/odm/lib64" 0 0 0755 0644 u:object_r:vendor_file:s0
 set_perm_recursive "$MODPATH/odm/etc" 0 0 0755 0644 u:object_r:vendor_configs_file:s0
+for s in common.sh post-fs-data.sh service.sh; do
+  [ -f "$MODPATH/$s" ] && set_perm "$MODPATH/$s" 0 0 0755
+done
 ui_print "- Clearing package_cache and MiuiCamera dalvik-cache"
 rm -rf /data/system/package_cache/* 2>/dev/null || true
 rm -rf /data/dalvik-cache/arm64/*MiuiCamera* 2>/dev/null || true

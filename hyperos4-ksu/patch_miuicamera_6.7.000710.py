@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """
-Reproducible Leica Camera patcher for POCO F8 Ultra (myron) on Xiaomi 17 CN MiuiCamera 6.7.000710.0.
+Reproducible Leica Camera & hidden-feature patcher for POCO F8 Ultra (myron) on Xiaomi 17 CN MiuiCamera 6.7.000710.0.
 
 What this script patches:
 1. classes4.dex -> classes12.dex (avoids DEX 65,535 method_id ceiling):
    - Patches com.mi.device.Myron (obfuscated: L辑辝辟远辟辛远辖辗辄辛辑辗远辿辋辀辝辜;) with all 12 Leica/Master-lens overrides:
      G1()->{16}, n7()->true, F()->2, O3()->true, P()->4, Q4()->true, U()->0, V2()->true,
      Z1()->1, m5()->true, v4()->true, u1()->SparseArray<Ve.b>{28,35,50,75,135mm}.
+   - Unlocks SuperMoon (188) via z6()->true and Cinematic mode (227) via D2()->true on Myron.
    - Splits Myron into classes12.dex while keeping Myron_gl inheritance intact.
-2. classes.dex:
+   - Patches Te.b.V0()->true (ID Card 182) and Te.b.n1()->true (OCR) directly in classes4.dex
+     (no new method_ids added; bypasses global/EEA Te.b.G() gate).
+2. classes5.dex:
+   - Adds com.android.camera.compat.WmUnlock.isUnlocked(com.xiaomi.cam.watermark.a) matching
+     hidden Leica watermarks (2, 88-92, 104, 111) + CN check-in/tag watermarks (9, 10, 11).
+   - Guards all 10 LimitationUtil predicates (LRg/{u,v,w,x,y,z,A,B,C,D};.invoke) to return
+     Boolean.FALSE (keep) for those 11 IDs (located by .class header, safe on case-insensitive APFS).
+3. classes.dex:
    - Patches x6.e.o() so when roleId=65 (street-mode logical camera, absent on myron HAL) returns -1,
      it automatically falls back to x6.e.w() (SAT logical camera roleId=60), fixing Street mode (225) crash.
-3. Repacks preserving original STORED/DEFLATED entries, runs zipalign -p 4, and signs (v1+v2+v3, v4 disabled).
+4. Repacks preserving original STORED/DEFLATED entries, runs zipalign -p 4, and signs (v1+v2+v3, v4 disabled).
 
 Usage:
   python3 patch_miuicamera_myron.py \
@@ -33,6 +41,14 @@ from pathlib import Path
 MYRON_SMALI = "辑辝辟远辟辛远辖辗辄辛辑辗远辿辋辀辝辜.smali"
 
 ADDED_MYRON_METHODS = """
+.method public final D2()Z
+    .locals 0
+
+    const/4 p0, 0x1
+
+    return p0
+.end method
+
 .method public final F()I
     .locals 0
 
@@ -184,6 +200,77 @@ ADDED_MYRON_METHODS = """
 .end method
 """
 
+# Hidden Leica watermarks (2, 88..92, 104, 111) + CN check-in/tag watermarks (9, 10, 11)
+UNLOCKED_WATERMARK_IDS = (
+    "2", "88", "89", "90", "91", "92", "104", "111",
+    "9", "10", "11",
+)
+
+WM_FILTER_CLASSES = tuple(f"LRg/{c};" for c in ("u", "v", "w", "x", "y", "z", "A", "B", "C", "D"))
+
+
+def build_wm_unlock_smali():
+    checks = []
+    for wid in UNLOCKED_WATERMARK_IDS:
+        checks.append(
+            f'    const-string v1, "{wid}"\n\n'
+            f"    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\n\n"
+            f"    move-result v1\n\n"
+            f"    if-eqz v1, :cond_next_{wid}\n\n"
+            f"    const/4 v0, 0x1\n\n"
+            f"    return v0\n\n"
+            f"    :cond_next_{wid}"
+        )
+    body = "\n\n".join(checks)
+    return (
+        ".class public final Lcom/android/camera/compat/WmUnlock;\n"
+        ".super Ljava/lang/Object;\n"
+        "\n\n"
+        ".method public static isUnlocked(Lcom/xiaomi/cam/watermark/a;)Z\n"
+        "    .locals 2\n\n"
+        "    if-nez p0, :cond_nonnull\n\n"
+        "    const/4 v0, 0x0\n\n"
+        "    return v0\n\n"
+        "    :cond_nonnull\n"
+        "    invoke-virtual {p0}, Lcom/xiaomi/cam/watermark/a;->V()Ljava/lang/String;\n\n"
+        "    move-result-object v0\n\n"
+        "    if-nez v0, :cond_check\n\n"
+        "    const/4 v0, 0x0\n\n"
+        "    return v0\n\n"
+        "    :cond_check\n"
+        f"{body}\n\n"
+        "    const/4 v0, 0x0\n\n"
+        "    return v0\n"
+        ".end method\n"
+    )
+
+
+def find_smali_by_class_desc(smali_root, class_desc):
+    suffix = f" {class_desc}"
+    for p in smali_root.rglob("*.smali"):
+        with p.open("r", encoding="utf-8") as f:
+            first = f.readline().strip()
+        if first.endswith(suffix):
+            return p
+    return None
+
+
+def replace_bool_method_return_true(txt, method_sig, label):
+    header = f".method public final {method_sig}"
+    idx = txt.find(header)
+    assert idx != -1, f"{label} ({method_sig}) not found"
+    end = txt.find(".end method", idx)
+    assert end != -1, f".end method not found for {label} ({method_sig})"
+    end += len(".end method")
+    replacement = (
+        f".method public final {method_sig}\n"
+        "    .locals 0\n\n"
+        "    const/4 p0, 0x1\n\n"
+        "    return p0\n"
+        ".end method"
+    )
+    return txt[:idx] + replacement + txt[end:]
+
 
 def run(cmd):
     print("+", " ".join(str(x) for x in cmd))
@@ -233,8 +320,21 @@ def patch_classes4(apktool, src_apk, workdir):
     assert n7_old in txt, "n7() not found in Myron.smali"
     txt = txt.replace(n7_old, n7_new, 1)
 
+    z6_old = ".method public final z6()Z\n    .locals 0\n\n    const/4 p0, 0x0"
+    z6_new = ".method public final z6()Z\n    .locals 0\n\n    const/4 p0, 0x1"
+    assert z6_old in txt, "z6() (SuperMoon 188) not found in Myron.smali"
+    txt = txt.replace(z6_old, z6_new, 1)
+
     txt = txt.rstrip() + "\n" + ADDED_MYRON_METHODS
     myron_path.write_text(txt, encoding="utf-8")
+
+    # Patch Te.b.V0() (ID Card 182) and Te.b.n1() (OCR) in-place in classes4.dex
+    tb_path = find_smali_by_class_desc(dec / "smali", "LTe/b;")
+    assert tb_path is not None, "Te/b.smali not found in classes4.dex"
+    tb_txt = tb_path.read_text(encoding="utf-8")
+    tb_txt = replace_bool_method_return_true(tb_txt, "V0()Z", "Te.b.V0 (ID Card 182)")
+    tb_txt = replace_bool_method_return_true(tb_txt, "n1()Z", "Te.b.n1 (OCR)")
+    tb_path.write_text(tb_txt, encoding="utf-8")
 
     # Move patched Myron into smali_classes2 so classes4.dex stays under 65,535 method_ids
     cls2_dir = dec / "smali_classes2"
@@ -244,6 +344,48 @@ def patch_classes4(apktool, src_apk, workdir):
     run([apktool, "b", str(dec), "-o", str(out)])
     with zipfile.ZipFile(out, "r") as z:
         return z.read("classes.dex"), z.read("classes2.dex")
+
+
+def patch_classes5_watermarks(apktool, src_apk, workdir):
+    mini = workdir / "mini_c5.apk"
+    dec = workdir / "c5_dec"
+    out = workdir / "mini_c5_patched.apk"
+    build_mini_apk(src_apk, "classes5.dex", mini)
+    run([apktool, "d", "-r", "-f", str(mini), "-o", str(dec)])
+
+    helper_path = dec / "smali/com/android/camera/compat/WmUnlock.smali"
+    helper_path.parent.mkdir(parents=True, exist_ok=True)
+    helper_path.write_text(build_wm_unlock_smali(), encoding="utf-8")
+
+    guard = (
+        "    check-cast p1, Lcom/xiaomi/cam/watermark/a;\n\n"
+        "    invoke-static {p1}, Lcom/android/camera/compat/WmUnlock;->isUnlocked(Lcom/xiaomi/cam/watermark/a;)Z\n\n"
+        "    move-result v0\n\n"
+        "    if-eqz v0, :cond_wm_keep\n\n"
+        "    sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;\n\n"
+        "    return-object v0\n\n"
+        "    :cond_wm_keep"
+    )
+    anchor = "    check-cast p1, Lcom/xiaomi/cam/watermark/a;"
+    method_hdr = ".method public final invoke(Ljava/lang/Object;)Ljava/lang/Object;"
+
+    for cls_desc in WM_FILTER_CLASSES:
+        p = find_smali_by_class_desc(dec / "smali", cls_desc)
+        assert p is not None, f"Watermark filter class not found: {cls_desc}"
+        txt = p.read_text(encoding="utf-8")
+        idx = txt.find(method_hdr)
+        assert idx != -1, f"invoke(Object) not found in {cls_desc} ({p})"
+        end = txt.find(".end method", idx)
+        assert end != -1, f".end method not found in {cls_desc} ({p})"
+        method_body = txt[idx:end]
+        assert "cond_wm_keep" not in method_body, f"{cls_desc} already patched"
+        assert anchor in method_body, f"check-cast anchor not found in {cls_desc} ({p})"
+        patched_body = method_body.replace(anchor, guard, 1)
+        p.write_text(txt[:idx] + patched_body + txt[end:], encoding="utf-8")
+
+    run([apktool, "b", str(dec), "-o", str(out)])
+    with zipfile.ZipFile(out, "r") as z:
+        return z.read("classes.dex")
 
 
 def patch_classes1_street_fallback(apktool, src_apk, workdir):
@@ -304,6 +446,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="myron_leica_") as td:
         workdir = Path(td)
         c4_bytes, c12_bytes = patch_classes4(apktool, args.input, workdir)
+        c5_bytes = patch_classes5_watermarks(apktool, args.input, workdir)
         c1_bytes = patch_classes1_street_fallback(apktool, args.input, workdir)
 
         raw_apk = workdir / "repacked_raw.apk"
@@ -325,6 +468,8 @@ def main():
                 elif fn == "classes4.dex":
                     dex_compress = info.compress_type
                     zout.writestr(zi, c4_bytes)
+                elif fn == "classes5.dex":
+                    zout.writestr(zi, c5_bytes)
                 else:
                     zout.writestr(zi, zin.read(fn))
             zi12 = zipfile.ZipInfo("classes12.dex", date_time=(2026, 1, 1, 0, 0, 0))

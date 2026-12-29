@@ -80,6 +80,25 @@ python3 ./patch_miuicamera_6.7.000710.py \
   --ks-pass android --key-alias leicaport
 ```
 
+### Merged Hidden Feature Unlocks & Boot Toggles (v1.1.0)
+
+Both the standalone Vector unlock hooks and `poco_camera_hidden_toggles` are now merged into this single KernelSU module (no separate camera unlock module required):
+
+- **In `patch_miuicamera_6.7.000710.py` (smali patches)**:
+  - **SuperMoon (`188`)**: overrides `Myron.z6()` → `true` (`classes12.dex`).
+  - **Cinematic mode (`227`)**: overrides `Myron.D2()` → `true` (`classes12.dex`).
+  - **ID Card capture (`182`)**: patches `Te.b.V0()` → `true` in-place (`classes4.dex`, bypasses global/EEA `Te.b.G()` gate).
+  - **OCR text extraction**: patches `Te.b.n1()` → `true` in-place (`classes4.dex`; `Myron.J5()` is already `true`).
+  - **Hidden Leica & CN check-in/tag watermarks**: adds `com.android.camera.compat.WmUnlock` and guards all 10 `LRg/{u..D};` `LimitationUtil` predicates in `classes5.dex` to keep IDs `2, 88–92, 104, 111` (Leica) and `9, 10, 11` (tag / 打卡水印). Matched by `.class` header, safe on case-insensitive APFS.
+- **In `module_scripts/{common.sh,post-fs-data.sh,service.sh}`** (bundled by `build_ksu_module.sh`):
+  - Sets `camera.lab.options=true` (Lab Options / 实验室选项) and `camera.feature.isSupportIdPhoto=true` (ID Photo / 证件照) via `resetprop` at `post-fs-data` and `boot_completed`.
+  - Unpacks missing `assets/watermarks/leica/{2,88..92,104,111}/*` and `assets/watermarks/tag/*` directly from the installed `MiuiCamera.apk` into `/data/data/com.android.camera/files/watermarks/` on boot (with proper UID/GID, `700`/`600` modes, and `privapp_data_file` SELinux context — zero proprietary assets stored in the repo).
+- **Explicitly excluded (verified broken or redundant on `myron`)**:
+  - AI Composition (`168`) / Posture Guide (`libHawk.so` triggers version/device mismatch exit + CN cloud `avatar-ai.sec.miui.com`).
+  - Video watermark (`com.xiaomi.plugin.watermarkV2.so` HAL lacks support; recordings never stamp).
+  - Magic Clone (`185`) (`libfenshen_snpe.so` missing).
+  - `camera.photo.manually.focus.enabled` (`Te.b.n0()` / `isEvFocusSeparated()` is already `true` on `myron`), `camera.debug.preview.10bit` (already `true`), `highDynamicColor.forceEnable`, and `ev.adjust.rect.enabled` (UI-less debug flags).
+
 ### Credits
 - **Upstream author:** [`lolipuru`](https://github.com/lolipuru) (`Instantnoodlep`) — [`device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica)
 - **Pudding vendor blobs:** [`xiaomi-pudding/vendor_xiaomi_pudding`](https://gitlab.com/xiaomi-pudding/vendor_xiaomi_pudding)
@@ -155,12 +174,31 @@ chmod +x ./build_ksu_module.sh
   - **`nomount` 跨版本升级提示**：在 `nomount` 接管 `/product/priv-app/MiuiCamera/MiuiCamera.apk` 时若直接删除 `/data/system/package_cache/*/*MiuiCamera*`，会因重复目录项触发 PMS 报 `Split name null defined more than once`。升级大版本时可先通过 `post-fs-data.sh` 单次 `mount --bind` 启动以刷新 `package_cache`，再移回模块 `product/priv-app/MiuiCamera/` 由 `nomount` 接管（避免被 KernelSU 对应用 UID `umount`）。
 
 ```bash
-python3 ./patch_miuicamera_6.7.000710.0.py \
+python3 ./patch_miuicamera_6.7.000710.py \
   --input ./inputs/MiuiCamera_6.7.000710.0_cn.apk \
   --output ./MiuiCamera_6.7.000710.0_myron_signed.apk \
   --keystore /path/to/local.jks \
   --ks-pass android --key-alias leicaport
 ```
+
+### 已合并的隐藏功能解锁与启动开关（v1.1.0）
+
+原独立的 Vector 解锁模块与 `poco_camera_hidden_toggles` 已全部合并进本 KernelSU 模块，只需维护一个模块：
+
+- **`patch_miuicamera_6.7.000710.py`（smali 补丁）**：
+  - **超级月亮 (`188`)**：将 `Myron.z6()` 改为返回 `true`（`classes12.dex`）。
+  - **电影模式 (`227`)**：新增 `Myron.D2()` 返回 `true`（`classes12.dex`）。
+  - **拍身份证 (`182`)**：在 `classes4.dex` 中直接将 `Te.b.V0()` 改为 `true`（绕过非国行 `Te.b.G()` 限制，不增加方法数）。
+  - **OCR 提取文字**：在 `classes4.dex` 中直接将 `Te.b.n1()` 改为 `true`（`Myron.J5()` 原生已为 `true`）。
+  - **隐藏徕卡水印与打卡水印**：在 `classes5.dex` 新增 `com.android.camera.compat.WmUnlock`，并在 `LRg/{u..D};` 共 10 个 `LimitationUtil` 过滤器的 `invoke(Object)` 开头对 ID `2, 88–92, 104, 111`（徕卡）及 `9, 10, 11`（打卡水印）直接返回 `false`（按 `.class` 头匹配类名，兼容 macOS 不区分大小写文件系统）。
+- **`module_scripts/{common.sh,post-fs-data.sh,service.sh}`**（由 `build_ksu_module.sh` 自动打包）：
+  - 通过 `resetprop` 在 `post-fs-data` 与开机完成后设置 `camera.lab.options=true`（实验室选项）和 `camera.feature.isSupportIdPhoto=true`（证件照）。
+  - 首次缺少水印资源时自动从已安装的 `MiuiCamera.apk` 解压 `assets/watermarks/leica/{2,88..92,104,111}/*` 与 `assets/watermarks/tag/*` 到 `/data/data/com.android.camera/files/watermarks/`，并自动匹配 UID/GID、`700`/`600` 权限及 `privapp_data_file` 上下文（仓库不存储任何闭源资源）。
+- **已验证并刻意排除的项**：
+  - AI 帮拍 (`168`) / 姿势引导构图（`libHawk.so` 触发版本与机型不匹配 3s 退出，且依赖国行 `avatar-ai.sec.miui.com`）。
+  - 视频水印（底层 `com.xiaomi.plugin.watermarkV2.so` 不支持，成片无水印）。
+  - 魔法分身 (`185`)（缺少 `libfenshen_snpe.so`）。
+  - `camera.photo.manually.focus.enabled`（`myron` 上 `Te.b.n0()` / `isEvFocusSeparated()` 原生已为 `true`，属冗余）、`camera.debug.preview.10bit`（原生已为 `true`）、`highDynamicColor.forceEnable`、`ev.adjust.rect.enabled`（无 UI 的纯调试开关）。
 
 ### 致谢
 - **上游作者：** [`lolipuru`](https://github.com/lolipuru)（`Instantnoodlep`）— [`device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica)
