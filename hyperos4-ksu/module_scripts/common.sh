@@ -35,8 +35,16 @@ ensure_extra_watermarks() {
   wm_dir="$cam_data/files/watermarks"
   apk="/product/priv-app/MiuiCamera/MiuiCamera.apk"
 
-  if [ ! -d "$cam_data" ] || [ ! -f "$apk" ] || [ ! -x /system/bin/unzip ]; then
-    log "watermarks: skipped (camera data, APK, or unzip missing)"
+  if [ ! -d "$cam_data" ]; then
+    log "watermarks: skipped ($cam_data missing)"
+    return 0
+  fi
+  if [ ! -f "$apk" ]; then
+    log "watermarks: skipped ($apk missing)"
+    return 0
+  fi
+  if [ ! -x /system/bin/unzip ]; then
+    log "watermarks: skipped (/system/bin/unzip missing)"
     return 0
   fi
 
