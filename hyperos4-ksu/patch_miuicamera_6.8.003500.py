@@ -8,33 +8,40 @@ Supply your own official MiuiCamera.apk extracted from:
   madrid OS4.0.100.5.XEOCNXM (versionName=6.8.003500.6, versionCode=680035006)
   Expected SHA-256: 119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d
 
-What this script patches (no apktool required; immune to case-insensitive filesystems):
+What this script patches (minimal apktool usage only for WmUnlock in classes.dex;
+class lookups match `.class` headers so it stays safe on case-insensitive filesystems):
 1. classes.dex:
    - Lv6/e;.m()I at 0x6e94fc: changes hardcoded roleId 65 (absent on myron HAL) -> 60
      (SAT logical camera id 5), fixing Street mode (225) openCamera(-1) crash.
    - PixelModule.onCaptureStart at 0x44f25c..0x44f29c: removes no-op Pe.b.L1() call
      and inserts `if-eqz` null check before mPixelManager.b(), preventing FC when
      myron HAL lacks `ultraPixelCaptureDuration`.
+   - Adds com.android.camera.compat.WmUnlock.isUnlocked(com.xiaomi.cam.watermark.a)
+     and guards all 10 LimitationUtil predicates (LGg/{t,u,v,w,x,y,z,A,B,C};.invoke)
+     to keep the 11 hidden Leica (2, 88-92, 104, 111) and CN tag (9, 10, 11) watermarks.
    - Recomputes DEX SHA-1 signature and Adler32 checksum.
 2. classes3.dex:
-   - Clears ACC_FINAL on the obfuscated madrid base device class and 11 virtual methods
-     (X0, Y0, d1, J0, d, Z0, Q0, k5, v, o3, d3) so com.mi.device.Myron can override them.
+   - Clears ACC_FINAL on the obfuscated madrid base device class and 13 virtual methods
+     (X0, Y0, d1, J0, d, Z0, Q0, k5, v, o3, d3, U3, w1) so com.mi.device.Myron can override them.
    - Patches A9/n;.a()Z at 0x1dd158 from `return true` to `return false` to hide the
      hardware-only Master Zoom Ring (`大师变焦环`) setting and search entry under LCC UI.
+   - Patches Pe/b;.b1()Z at 0x29cc4c (ID Card mode 182) and Pe/b;.x1()Z at 0x29cf58 (OCR)
+     to bypass the global/EEA `Pe.b.K()` gate (`return true` + nop padding).
    - Recomputes DEX SHA-1 signature and Adler32 checksum.
 3. classes11.dex (newly compiled with javac + d8):
    - Compiles com.mi.device.Myron (extends the unfinaled madrid base class via JVM
      constant-pool patch) and com.mi.device.Myron_gl with myron zoom arrays, Master lens
      presets (28/35/50/75/135mm), ultra_tele config, shutter-speed ranges, device branding,
-     o3()->false (removes incompatible 200MP mode 175 entry while keeping 163 50MP), and
-     d3()->false (removes unsupported Leica Essential `徕卡一瞬` mode 256 and its setting
-     entries/mentions such as `徕卡一瞬镜头虚化`).
+     U3()->true (SuperMoon 188), w1()->true (Cinematic 227), o3()->false (removes
+     incompatible 200MP mode 175 entry while keeping 163 50MP), and d3()->false (removes
+     unsupported Leica Essential `徕卡一瞬` mode 256 and its setting entries/mentions).
 4. Repacks preserving original STORED/DEFLATED entry layout, strips old META-INF signatures,
    runs `zipalign -p -f 4`, signs with v1+v2+v3 (`--v4-signing-enabled false`), and verifies.
 
 Requirements:
   - Python 3.8+
   - JDK (javac)
+  - apktool (for adding WmUnlock and guarding LimitationUtil predicates in classes.dex)
   - Android SDK with `platforms/android-*/android.jar` and `build-tools/*/{d8,zipalign,apksigner}`
 
 Usage:
@@ -66,12 +73,32 @@ from pathlib import Path
 EXPECTED_APK_SHA256 = "119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d"
 BASE_CLASS_INTERNAL = "䏢䏮䏬䎯䏬䏨䎯䏥䏤䏷䏨䏢䏤䎯䏌䏠䏥䏳䏨䏥"
 BASE_CLASS_DESC = f"L{BASE_CLASS_INTERNAL};"
-UNFINAL_METHODS = {"X0", "Y0", "d1", "J0", "d", "Z0", "Q0", "k5", "v", "o3", "d3"}
+UNFINAL_METHODS = {"X0", "Y0", "d1", "J0", "d", "Z0", "Q0", "k5", "v", "o3", "d3", "U3", "w1"}
+
+# Hidden Leica watermarks (2, 88..92, 104, 111) + CN check-in/tag watermarks (9, 10, 11)
+UNLOCKED_WATERMARK_IDS = (
+    "2", "88", "89", "90", "91", "92", "104", "111",
+    "9", "10", "11",
+)
+WM_FILTER_CLASSES = tuple(f"LGg/{c};" for c in ("t", "u", "v", "w", "x", "y", "z", "A", "B", "C"))
 
 # Bytecode patch for classes3.dex: A9/n;.a()Z (LCC handle-ring support check)
 OFF_A9_N_A = 0x1DD158
 ORIG_A9_N_A = bytes.fromhex("12100f00")  # const/4 v0, #1; return v0
 NEW_A9_N_A = bytes.fromhex("12000f00")   # const/4 v0, #0; return v0
+
+# Bytecode patches for classes3.dex: Pe/b;.b1()Z (ID Card 182) and Pe/b;.x1()Z (OCR)
+OFF_PE_B_B1 = 0x29CC4C  # code_off=0x29cc3c, 18 code units (36 bytes), tries=0
+ORIG_PE_B_B1 = bytes.fromhex(
+    "5410f82d6e10d0f000000a0038000a006e10262201000a013801040012110f0112010f01"
+)
+NEW_PE_B_B1 = bytes.fromhex("12100f00") + b"\x00" * (len(ORIG_PE_B_B1) - 4)
+
+OFF_PE_B_X1 = 0x29CF58  # code_off=0x29cf48, 22 code units (44 bytes), tries=0
+ORIG_PE_B_X1 = bytes.fromhex(
+    "5410f82d6e106bf100000a0038000e006300f33138000a006e10262201000a013801040012110f0112010f01"
+)
+NEW_PE_B_X1 = bytes.fromhex("12100f00") + b"\x00" * (len(ORIG_PE_B_X1) - 4)
 
 # Bytecode patch constants for classes.dex (6.8.003500.6)
 OFF_LV6_E_M = 0x6E94FC
@@ -132,6 +159,8 @@ public class Base {
     public int v() { return 0; }
     public boolean o3() { return false; }
     public boolean d3() { return false; }
+    public boolean U3() { return false; }
+    public boolean w1() { return false; }
 }
 """
 
@@ -262,6 +291,16 @@ public class Myron extends mstub.Base {
     public boolean d3() {
         return false;
     }
+
+    @Override
+    public boolean U3() {
+        return true;
+    }
+
+    @Override
+    public boolean w1() {
+        return true;
+    }
 }
 """
 
@@ -349,6 +388,99 @@ def finalize_dex(d):
     chk = zlib.adler32(d[12:]) & 0xFFFFFFFF
     struct.pack_into("<I", d, 8, chk)
     return bytes(d), chk
+
+
+def build_wm_unlock_smali():
+    checks = []
+    for wid in UNLOCKED_WATERMARK_IDS:
+        checks.append(
+            f'    const-string v1, "{wid}"\n\n'
+            f"    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\n\n"
+            f"    move-result v1\n\n"
+            f"    if-eqz v1, :cond_next_{wid}\n\n"
+            f"    const/4 v0, 0x1\n\n"
+            f"    return v0\n\n"
+            f"    :cond_next_{wid}"
+        )
+    body = "\n\n".join(checks)
+    return (
+        ".class public final Lcom/android/camera/compat/WmUnlock;\n"
+        ".super Ljava/lang/Object;\n"
+        "\n\n"
+        ".method public static isUnlocked(Lcom/xiaomi/cam/watermark/a;)Z\n"
+        "    .locals 2\n\n"
+        "    if-nez p0, :cond_nonnull\n\n"
+        "    const/4 v0, 0x0\n\n"
+        "    return v0\n\n"
+        "    :cond_nonnull\n"
+        "    invoke-virtual {p0}, Lcom/xiaomi/cam/watermark/a;->V()Ljava/lang/String;\n\n"
+        "    move-result-object v0\n\n"
+        "    if-nez v0, :cond_check\n\n"
+        "    const/4 v0, 0x0\n\n"
+        "    return v0\n\n"
+        "    :cond_check\n"
+        f"{body}\n\n"
+        "    const/4 v0, 0x0\n\n"
+        "    return v0\n"
+        ".end method\n"
+    )
+
+
+def find_smali_by_class_desc(smali_root, class_desc):
+    suffix = f" {class_desc}"
+    for p in smali_root.rglob("*.smali"):
+        with p.open("r", encoding="utf-8") as f:
+            first = f.readline().strip()
+        if first.endswith(suffix):
+            return p
+    return None
+
+
+def patch_classes1_watermarks(apktool, src_apk, c1_bytes, workdir):
+    mini = workdir / "mini_c1.apk"
+    dec = workdir / "c1_dec"
+    out = workdir / "mini_c1_patched.apk"
+    with zipfile.ZipFile(src_apk, "r") as zin, zipfile.ZipFile(mini, "w", zipfile.ZIP_DEFLATED) as zout:
+        zout.writestr("AndroidManifest.xml", zin.read("AndroidManifest.xml"))
+        zout.writestr("classes.dex", c1_bytes)
+    run([apktool, "d", "-r", "-f", str(mini), "-o", str(dec)])
+
+    helper_path = dec / "smali/com/android/camera/compat/WmUnlock.smali"
+    helper_path.parent.mkdir(parents=True, exist_ok=True)
+    helper_path.write_text(build_wm_unlock_smali(), encoding="utf-8")
+
+    guard = (
+        "    check-cast p1, Lcom/xiaomi/cam/watermark/a;\n\n"
+        "    invoke-static {p1}, Lcom/android/camera/compat/WmUnlock;->isUnlocked(Lcom/xiaomi/cam/watermark/a;)Z\n\n"
+        "    move-result v0\n\n"
+        "    if-eqz v0, :cond_wm_keep\n\n"
+        "    sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;\n\n"
+        "    return-object v0\n\n"
+        "    :cond_wm_keep"
+    )
+    anchor = "    check-cast p1, Lcom/xiaomi/cam/watermark/a;"
+    method_hdr = ".method public final invoke(Ljava/lang/Object;)Ljava/lang/Object;"
+
+    for cls_desc in WM_FILTER_CLASSES:
+        p = find_smali_by_class_desc(dec / "smali", cls_desc)
+        assert p is not None, f"Watermark filter class not found: {cls_desc}"
+        txt = p.read_text(encoding="utf-8")
+        idx = txt.find(method_hdr)
+        assert idx != -1, f"invoke(Object) not found in {cls_desc} ({p})"
+        end = txt.find(".end method", idx)
+        assert end != -1, f".end method not found in {cls_desc} ({p})"
+        method_body = txt[idx:end]
+        assert "cond_wm_keep" not in method_body, f"{cls_desc} already patched"
+        assert anchor in method_body, f"check-cast anchor not found in {cls_desc} ({p})"
+        patched_body = method_body.replace(anchor, guard, 1)
+        p.write_text(txt[:idx] + patched_body + txt[end:], encoding="utf-8")
+        print(f"  Guarded watermark filter {cls_desc} ({p.name})")
+
+    run([apktool, "b", str(dec), "-o", str(out)])
+    with zipfile.ZipFile(out, "r") as z:
+        patched = z.read("classes.dex")
+    print(f"Patched classes.dex: WmUnlock + {len(WM_FILTER_CLASSES)} LGg predicates ({len(patched)} B)")
+    return patched
 
 
 def patch_classes1(raw_bytes):
@@ -446,6 +578,18 @@ def patch_classes3(raw_bytes):
     d[OFF_A9_N_A:OFF_A9_N_A + 4] = NEW_A9_N_A
     print(f"Patched classes3.dex: A9/n;.a()Z true -> false (hide Master Zoom Ring) at 0x{OFF_A9_N_A:x}")
 
+    assert d[OFF_PE_B_B1:OFF_PE_B_B1 + len(ORIG_PE_B_B1)] == ORIG_PE_B_B1, (
+        f"Unexpected bytes at Pe/b;.b1()Z (0x{OFF_PE_B_B1:x})"
+    )
+    d[OFF_PE_B_B1:OFF_PE_B_B1 + len(NEW_PE_B_B1)] = NEW_PE_B_B1
+    print(f"Patched classes3.dex: Pe/b;.b1()Z -> true (unlock ID Card 182) at 0x{OFF_PE_B_B1:x}")
+
+    assert d[OFF_PE_B_X1:OFF_PE_B_X1 + len(ORIG_PE_B_X1)] == ORIG_PE_B_X1, (
+        f"Unexpected bytes at Pe/b;.x1()Z (0x{OFF_PE_B_X1:x})"
+    )
+    d[OFF_PE_B_X1:OFF_PE_B_X1 + len(NEW_PE_B_X1)] = NEW_PE_B_X1
+    print(f"Patched classes3.dex: Pe/b;.x1()Z -> true (unlock OCR) at 0x{OFF_PE_B_X1:x}")
+
     out, chk = finalize_dex(d)
     print(f"  -> classes3.dex ({len(out)} B, checksum=0x{chk:08x})")
     return out
@@ -529,6 +673,9 @@ def main():
     javac = shutil.which("javac")
     if not javac:
         raise FileNotFoundError("javac not found in PATH (install JDK 11+)")
+    apktool = shutil.which("apktool")
+    if not apktool:
+        raise FileNotFoundError("apktool not found in PATH (needed for WmUnlock in classes.dex)")
     android_jar = find_android_jar(args.android_sdk)
     d8 = find_build_tool("d8", args.android_sdk)
     zipalign = find_build_tool("zipalign", args.android_sdk)
@@ -543,6 +690,7 @@ def main():
             c1_bytes = patch_classes1(zin.read("classes.dex"))
             c3_bytes = patch_classes3(zin.read("classes3.dex"))
 
+        c1_bytes = patch_classes1_watermarks(apktool, args.input, c1_bytes, workdir)
         c11_bytes = build_classes11(workdir, javac, d8, android_jar)
 
         raw_apk = workdir / "repacked_unsigned.apk"

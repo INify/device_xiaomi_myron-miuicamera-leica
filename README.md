@@ -18,16 +18,19 @@ This repository ports [`lolipuru/device_xiaomi_myron-miuicamera-leica`](https://
 
 | Base Camera APK | Patcher | Status |
 | :--- | :--- | :--- |
-| **Xiaomi 18 Pro Max (`madrid`) CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`) | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **New (v1.2.1)** — No `apktool` needed; Leica Edition UI (`LCC` + `2:3` ratio), clean hides, color palette (`styleVersion=2`), fixes Street `225` & 200MP `175` FC |
-| **Xiaomi 17 (`pudding`) CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0** (`versionCode=670007100`) | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **Stable (v1.1.0)** — Includes SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
+| **Xiaomi 18 Pro Max (`madrid`) CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`) | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **Recommended (v1.2.2)** — Leica Edition UI (`LCC` + `2:3` ratio), clean hides, color palette (`styleVersion=2`), Street `225` & 200MP fixes, **plus** SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
+| **Xiaomi 17 (`pudding`) CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0** (`versionCode=670007100`) | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **Stable (v1.1.0)** — Previous stable base with SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
 
-### What's New in `v1.2.1` (`6.8.003500.6` from `madrid`)
+### What's New in `v1.2.2` (`6.8.003500.6` from `madrid`)
 
 | Area | Status | Method |
 | :--- | :--- | :--- |
+| **11 hidden watermarks (`WmUnlock`)** | Verified | `classes.dex`: adds `com.android.camera.compat.WmUnlock` and guards all 10 `LimitationUtil` predicates (`LGg/{t..C};.invoke`, located by `.class` header for APFS safety) to keep Leica `2, 88–92, 104, 111` + CN tag `9, 10, 11` (15 Leica watermarks visible in Settings incl. cloud-synced ones) |
+| **SuperMoon (`188`) & Cinematic (`227`)** | Verified | Unfinals `U3()` & `w1()` in `classes3.dex`; overrides `Myron.U3() → true` (`MoonModuleEntry`) and `Myron.w1() → true` (`Pe.b.O()`) in `classes11.dex` |
+| **ID Card (`182`) & OCR gates** | Verified | `classes3.dex`: patches `Pe/b;.b1()Z` (`0x29cc4c`) and `Pe/b;.x1()Z` (`0x29cf58`) to `return true` + `nop` padding (bypasses EEA/global `Pe.b.K()` gate) |
 | **Xiaomi 17 Ultra by Leica UI (`LCC`)** | Verified | `hyperos4-ksu/module_scripts/common.sh`: `ro.theme_customize=LCC` — unlocks rounded viewfinder, square zoom bar, Leica Red `#e20612` accents, icon-only top menu, and **`2:3` (`3x2`) aspect ratio** (`2730×4096`) |
 | **Clean hiding of unsupported entries** | Verified | `classes3.dex` `A9/n;.a()Z` (`0x1dd158`) `true → false` hides hardware-only **Master Zoom Ring (`大师变焦环`)** (settings + search); `Myron.d3() → false` hides unsupported **Leica Essential (`徕卡一瞬`, `256`)** mode, `徕卡一瞬镜头虚化`, and related copy mentions |
-| **Device overrides (`com.mi.device.Myron`)** | Verified | Unfinals `madrid` obfuscated base class + 11 methods in `classes3.dex`; compiles `Myron` / `Myron_gl` into `classes11.dex` (zoom arrays, Master lenses `28/35/50/75/135mm`, `ultra_tele`, shutter speeds, branding, `o3() → false`, `d3() → false`) |
+| **Device overrides (`com.mi.device.Myron`)** | Verified | Unfinals `madrid` obfuscated base class + 13 methods in `classes3.dex`; compiles `Myron` / `Myron_gl` into `classes11.dex` (zoom arrays, Master lenses `28/35/50/75/135mm`, `ultra_tele`, shutter speeds, branding, `o3() → false`, `d3() → false`, `U3() → true`, `w1() → true`) |
 | **Street mode (`225`) crash fix** | Verified | `classes.dex` `Lv6/e;.m()I`: patches hardcoded `roleId=65 → 60` (SAT camera id `5` on `myron`); all 5 focal lengths capture cleanly |
 | **200MP (`175`) FC fix & 50MP** | Verified | `Myron.o3() → false` (removes incompatible `2亿` entry) + `PixelModule.onCaptureStart` null check in `classes.dex`; Photo (`163`) top-menu `50MP` captures cleanly |
 | **Color palette (`调色盘`) & toggles** | Verified | `hyperos4-ksu/module_scripts/common.sh`: `camera.feature.styleVersion=2`, `camera.lab.options=true`, `camera.feature.isSupportIdPhoto=true`, `ro.theme_customize=LCC` |
@@ -42,7 +45,7 @@ keytool -genkeypair -v -keystore ./local_port.jks -alias leicaport \
   -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android \
   -dname "CN=LocalPort"
 
-# 2. Patch & sign MiuiCamera.apk (requires JDK 11+ and Android SDK d8/zipalign/apksigner; no apktool needed)
+# 2. Patch & sign MiuiCamera.apk (requires JDK 11+, apktool, and Android SDK d8/zipalign/apksigner)
 python3 ./hyperos4-ksu/patch_miuicamera_6.8.003500.py \
   --input ./inputs/MiuiCamera_6.8.003500.6_madrid.apk \
   --output ./MiuiCamera_6.8.003500.6_myron_signed.apk \
@@ -76,16 +79,19 @@ For full `.so` patch offsets, module layout, `nomount` upgrade notes, and the le
 
 | 底包相机 APK | 补丁脚本 | 状态 |
 | :--- | :--- | :--- |
-| **小米 18 Pro Max（`madrid`）CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`） | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **新版（v1.2.1）** — 无需 `apktool`，徕卡版 UI（`LCC` + `2:3` 画幅）、洁癖隐藏、调色盘（`styleVersion=2`），修复街拍 `225` 与 2 亿 `175` 闪退 |
-| **小米 17（`pudding`）CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0**（`versionCode=670007100`） | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **稳定版（v1.1.0）** — 含超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR、11 款隐藏水印 |
+| **小米 18 Pro Max（`madrid`）CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`） | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **推荐（v1.2.2）** — 徕卡版 UI（`LCC` + `2:3` 画幅）、洁癖隐藏、调色盘（`styleVersion=2`）、修复街拍 `225` 与 2 亿 `175` 闪退，**并已迁移**超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR 及 11 款隐藏水印 |
+| **小米 17（`pudding`）CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0**（`versionCode=670007100`） | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **稳定版（v1.1.0）** — 上一稳定底包，含超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR、11 款隐藏水印 |
 
-### `v1.2.1` 更新内容（`madrid` `6.8.003500.6`）
+### `v1.2.2` 更新内容（`madrid` `6.8.003500.6`）
 
 | 分类 | 状态 | 实现方式 |
 | :--- | :--- | :--- |
+| **11 款隐藏水印（`WmUnlock`）** | 已验证 | `classes.dex`：注入 `com.android.camera.compat.WmUnlock` 并拦截全部 10 个 `LimitationUtil` 过滤器 `LGg/{t..C};.invoke`（按 `.class` 头匹配，兼容 APFS），放行徕卡 `2, 88–92, 104, 111` 与 CN 标签 `9, 10, 11`（实测设置页显示 15 款徕卡水印含云端项） |
+| **超级月亮（`188`）与电影模式（`227`）** | 已验证 | `classes3.dex` 解除 `U3()` 与 `w1()` `final`，在 `classes11.dex` 覆写 `Myron.U3() → true`（`MoonModuleEntry`）与 `Myron.w1() → true`（`Pe.b.O()`） |
+| **拍身份证（`182`）与 OCR 门控** | 已验证 | `classes3.dex`：修补 `Pe/b;.b1()Z`（`0x29cc4c`）与 `Pe/b;.x1()Z`（`0x29cf58`）为 `return true` + `nop` 填充（绕过 EEA/global 的 `Pe.b.K()` 限制） |
 | **小米 17 Ultra 徕卡版 UI（`LCC`）** | 已验证 | `hyperos4-ksu/module_scripts/common.sh`：`ro.theme_customize=LCC` — 解锁圆角取景框、方正缩放条、徕卡红 `#e20612` 点缀、无文字极简菜单与 **`2:3`（`3x2`）画幅**（实拍 `2730×4096`） |
 | **洁癖隐藏无效/硬件专属项** | 已验证 | `classes3.dex` `A9/n;.a()Z`（`0x1dd158`）`true → false` 隐藏 **「大师变焦环」**（含设置搜索）；`Myron.d3() → false` 隐藏 **「徕卡一瞬」（`256`）**、`徕卡一瞬镜头虚化` 及相关文案 |
-| **机型覆写（`com.mi.device.Myron`）** | 已验证 | 在 `classes3.dex` 解除混淆基类及 11 个方法 `final` 限制，编译 `Myron` / `Myron_gl` 写入 `classes11.dex`（变焦档位、大师镜头 `28/35/50/75/135mm`、`ultra_tele`、快门范围、机型标识、`o3() → false`、`d3() → false`） |
+| **机型覆写（`com.mi.device.Myron`）** | 已验证 | 在 `classes3.dex` 解除混淆基类及 13 个方法 `final` 限制，编译 `Myron` / `Myron_gl` 写入 `classes11.dex`（变焦档位、大师镜头 `28/35/50/75/135mm`、`ultra_tele`、快门范围、机型标识、`o3() → false`、`d3() → false`、`U3() → true`、`w1() → true`） |
 | **街拍模式（`225`）闪退修复** | 已验证 | `classes.dex` 修补 `Lv6/e;.m()I`：硬编码 `roleId=65 → 60`（`myron` SAT 相机 ID `5`），5 焦段实拍通过 |
 | **2 亿（`175`）闪退修复与 50MP** | 已验证 | `Myron.o3() → false`（移除不兼容 `2亿` 入口）+ `PixelModule.onCaptureStart` 判空；普通拍照（`163`）顶部 `5000万` 实拍正常 |
 | **调色盘与隐藏开关** | 已验证 | `hyperos4-ksu/module_scripts/common.sh`：`camera.feature.styleVersion=2`、`camera.lab.options=true`、`camera.feature.isSupportIdPhoto=true`、`ro.theme_customize=LCC` |
@@ -100,7 +106,7 @@ keytool -genkeypair -v -keystore ./local_port.jks -alias leicaport \
   -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android \
   -dname "CN=LocalPort"
 
-# 2. 修补并签名 MiuiCamera.apk（仅需 JDK 11+ 与 Android SDK 的 d8/zipalign/apksigner，无需 apktool）
+# 2. 修补并签名 MiuiCamera.apk（需 JDK 11+、apktool 与 Android SDK 的 d8/zipalign/apksigner）
 python3 ./hyperos4-ksu/patch_miuicamera_6.8.003500.py \
   --input ./inputs/MiuiCamera_6.8.003500.6_madrid.apk \
   --output ./MiuiCamera_6.8.003500.6_myron_signed.apk \
