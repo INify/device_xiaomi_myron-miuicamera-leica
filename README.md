@@ -18,18 +18,19 @@ This repository ports [`lolipuru/device_xiaomi_myron-miuicamera-leica`](https://
 
 | Base Camera APK | Patcher | Status |
 | :--- | :--- | :--- |
-| **Xiaomi 18 Pro Max (`madrid`) CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`) | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **New (v1.2.0)** — No `apktool` needed; adds color palette (`styleVersion=2`), fixes Street `225` & 200MP `175` FC |
+| **Xiaomi 18 Pro Max (`madrid`) CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`) | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **New (v1.2.1)** — No `apktool` needed; Leica Edition UI (`LCC` + `2:3` ratio), clean hides, color palette (`styleVersion=2`), fixes Street `225` & 200MP `175` FC |
 | **Xiaomi 17 (`pudding`) CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0** (`versionCode=670007100`) | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **Stable (v1.1.0)** — Includes SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
 
-### What's New in `v1.2.0` (`6.8.003500.6` from `madrid`)
+### What's New in `v1.2.1` (`6.8.003500.6` from `madrid`)
 
 | Area | Status | Method |
 | :--- | :--- | :--- |
-| **Device overrides (`com.mi.device.Myron`)** | Verified | Unfinals `madrid` obfuscated base class + 10 methods in `classes3.dex`; compiles `Myron` / `Myron_gl` into `classes11.dex` (zoom arrays, Master lenses `28/35/50/75/135mm`, `ultra_tele`, shutter speeds, branding) |
+| **Xiaomi 17 Ultra by Leica UI (`LCC`)** | Verified | `hyperos4-ksu/module_scripts/common.sh`: `ro.theme_customize=LCC` — unlocks rounded viewfinder, square zoom bar, Leica Red `#e20612` accents, icon-only top menu, and **`2:3` (`3x2`) aspect ratio** (`2730×4096`) |
+| **Clean hiding of unsupported entries** | Verified | `classes3.dex` `A9/n;.a()Z` (`0x1dd158`) `true → false` hides hardware-only **Master Zoom Ring (`大师变焦环`)** (settings + search); `Myron.d3() → false` hides unsupported **Leica Essential (`徕卡一瞬`, `256`)** mode, `徕卡一瞬镜头虚化`, and related copy mentions |
+| **Device overrides (`com.mi.device.Myron`)** | Verified | Unfinals `madrid` obfuscated base class + 11 methods in `classes3.dex`; compiles `Myron` / `Myron_gl` into `classes11.dex` (zoom arrays, Master lenses `28/35/50/75/135mm`, `ultra_tele`, shutter speeds, branding, `o3() → false`, `d3() → false`) |
 | **Street mode (`225`) crash fix** | Verified | `classes.dex` `Lv6/e;.m()I`: patches hardcoded `roleId=65 → 60` (SAT camera id `5` on `myron`); all 5 focal lengths capture cleanly |
 | **200MP (`175`) FC fix & 50MP** | Verified | `Myron.o3() → false` (removes incompatible `2亿` entry) + `PixelModule.onCaptureStart` null check in `classes.dex`; Photo (`163`) top-menu `50MP` captures cleanly |
-| **Color palette (`调色盘`) & toggles** | Verified | `hyperos4-ksu/module_scripts/common.sh`: `camera.feature.styleVersion=2`, `camera.lab.options=true`, `camera.feature.isSupportIdPhoto=true` |
-| **Known HAL limitation** | Limited | Legendary Moment (`256`) shoots cleanly, but `FragmentLegendaryBokehAdjust` cannot appear because `myron` HAL lacks `PORTRAIT_BOKEH_CAPS_INFO` / `bokehConfig.request` (`VTNF`) |
+| **Color palette (`调色盘`) & toggles** | Verified | `hyperos4-ksu/module_scripts/common.sh`: `camera.feature.styleVersion=2`, `camera.lab.options=true`, `camera.feature.isSupportIdPhoto=true`, `ro.theme_customize=LCC` |
 
 ### Quick Start (`6.8.003500.6` — `madrid`)
 
@@ -75,18 +76,19 @@ For full `.so` patch offsets, module layout, `nomount` upgrade notes, and the le
 
 | 底包相机 APK | 补丁脚本 | 状态 |
 | :--- | :--- | :--- |
-| **小米 18 Pro Max（`madrid`）CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`） | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **新版（v1.2.0）** — 无需 `apktool`，支持调色盘（`styleVersion=2`），修复街拍 `225` 与 2 亿 `175` 闪退 |
+| **小米 18 Pro Max（`madrid`）CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`） | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **新版（v1.2.1）** — 无需 `apktool`，徕卡版 UI（`LCC` + `2:3` 画幅）、洁癖隐藏、调色盘（`styleVersion=2`），修复街拍 `225` 与 2 亿 `175` 闪退 |
 | **小米 17（`pudding`）CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0**（`versionCode=670007100`） | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **稳定版（v1.1.0）** — 含超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR、11 款隐藏水印 |
 
-### `v1.2.0` 更新内容（`madrid` `6.8.003500.6`）
+### `v1.2.1` 更新内容（`madrid` `6.8.003500.6`）
 
 | 分类 | 状态 | 实现方式 |
 | :--- | :--- | :--- |
-| **机型覆写（`com.mi.device.Myron`）** | 已验证 | 在 `classes3.dex` 解除混淆基类及 10 个方法 `final` 限制，编译 `Myron` / `Myron_gl` 写入 `classes11.dex`（变焦档位、大师镜头 `28/35/50/75/135mm`、`ultra_tele`、快门范围、机型标识） |
+| **小米 17 Ultra 徕卡版 UI（`LCC`）** | 已验证 | `hyperos4-ksu/module_scripts/common.sh`：`ro.theme_customize=LCC` — 解锁圆角取景框、方正缩放条、徕卡红 `#e20612` 点缀、无文字极简菜单与 **`2:3`（`3x2`）画幅**（实拍 `2730×4096`） |
+| **洁癖隐藏无效/硬件专属项** | 已验证 | `classes3.dex` `A9/n;.a()Z`（`0x1dd158`）`true → false` 隐藏 **「大师变焦环」**（含设置搜索）；`Myron.d3() → false` 隐藏 **「徕卡一瞬」（`256`）**、`徕卡一瞬镜头虚化` 及相关文案 |
+| **机型覆写（`com.mi.device.Myron`）** | 已验证 | 在 `classes3.dex` 解除混淆基类及 11 个方法 `final` 限制，编译 `Myron` / `Myron_gl` 写入 `classes11.dex`（变焦档位、大师镜头 `28/35/50/75/135mm`、`ultra_tele`、快门范围、机型标识、`o3() → false`、`d3() → false`） |
 | **街拍模式（`225`）闪退修复** | 已验证 | `classes.dex` 修补 `Lv6/e;.m()I`：硬编码 `roleId=65 → 60`（`myron` SAT 相机 ID `5`），5 焦段实拍通过 |
 | **2 亿（`175`）闪退修复与 50MP** | 已验证 | `Myron.o3() → false`（移除不兼容 `2亿` 入口）+ `PixelModule.onCaptureStart` 判空；普通拍照（`163`）顶部 `5000万` 实拍正常 |
-| **调色盘与隐藏开关** | 已验证 | `hyperos4-ksu/module_scripts/common.sh`：`camera.feature.styleVersion=2`、`camera.lab.options=true`、`camera.feature.isSupportIdPhoto=true` |
-| **已知 HAL 限制** | 受限 | 传奇一瞬（`256`）可正常成片，但 `myron` HAL 缺少 `PORTRAIT_BOKEH_CAPS_INFO` / `bokehConfig.request`（`VTNF`），无法弹出 `FragmentLegendaryBokehAdjust` |
+| **调色盘与隐藏开关** | 已验证 | `hyperos4-ksu/module_scripts/common.sh`：`camera.feature.styleVersion=2`、`camera.lab.options=true`、`camera.feature.isSupportIdPhoto=true`、`ro.theme_customize=LCC` |
 
 ### 快速构建（`6.8.003500.6` — `madrid`）
 

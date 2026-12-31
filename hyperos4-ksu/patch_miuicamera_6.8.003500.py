@@ -17,14 +17,18 @@ What this script patches (no apktool required; immune to case-insensitive filesy
      myron HAL lacks `ultraPixelCaptureDuration`.
    - Recomputes DEX SHA-1 signature and Adler32 checksum.
 2. classes3.dex:
-   - Clears ACC_FINAL on the obfuscated madrid base device class and 10 virtual methods
-     (X0, Y0, d1, J0, d, Z0, Q0, k5, v, o3) so com.mi.device.Myron can override them.
+   - Clears ACC_FINAL on the obfuscated madrid base device class and 11 virtual methods
+     (X0, Y0, d1, J0, d, Z0, Q0, k5, v, o3, d3) so com.mi.device.Myron can override them.
+   - Patches A9/n;.a()Z at 0x1dd158 from `return true` to `return false` to hide the
+     hardware-only Master Zoom Ring (`大师变焦环`) setting and search entry under LCC UI.
    - Recomputes DEX SHA-1 signature and Adler32 checksum.
 3. classes11.dex (newly compiled with javac + d8):
    - Compiles com.mi.device.Myron (extends the unfinaled madrid base class via JVM
      constant-pool patch) and com.mi.device.Myron_gl with myron zoom arrays, Master lens
      presets (28/35/50/75/135mm), ultra_tele config, shutter-speed ranges, device branding,
-     and o3()->false (removes incompatible 200MP mode 175 entry while keeping 163 50MP).
+     o3()->false (removes incompatible 200MP mode 175 entry while keeping 163 50MP), and
+     d3()->false (removes unsupported Leica Essential `徕卡一瞬` mode 256 and its setting
+     entries/mentions such as `徕卡一瞬镜头虚化`).
 4. Repacks preserving original STORED/DEFLATED entry layout, strips old META-INF signatures,
    runs `zipalign -p -f 4`, signs with v1+v2+v3 (`--v4-signing-enabled false`), and verifies.
 
@@ -62,7 +66,12 @@ from pathlib import Path
 EXPECTED_APK_SHA256 = "119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d"
 BASE_CLASS_INTERNAL = "䏢䏮䏬䎯䏬䏨䎯䏥䏤䏷䏨䏢䏤䎯䏌䏠䏥䏳䏨䏥"
 BASE_CLASS_DESC = f"L{BASE_CLASS_INTERNAL};"
-UNFINAL_METHODS = {"X0", "Y0", "d1", "J0", "d", "Z0", "Q0", "k5", "v", "o3"}
+UNFINAL_METHODS = {"X0", "Y0", "d1", "J0", "d", "Z0", "Q0", "k5", "v", "o3", "d3"}
+
+# Bytecode patch for classes3.dex: A9/n;.a()Z (LCC handle-ring support check)
+OFF_A9_N_A = 0x1DD158
+ORIG_A9_N_A = bytes.fromhex("12100f00")  # const/4 v0, #1; return v0
+NEW_A9_N_A = bytes.fromhex("12000f00")   # const/4 v0, #0; return v0
 
 # Bytecode patch constants for classes.dex (6.8.003500.6)
 OFF_LV6_E_M = 0x6E94FC
@@ -122,6 +131,7 @@ public class Base {
     public SparseArray<Integer[]> k5() { return null; }
     public int v() { return 0; }
     public boolean o3() { return false; }
+    public boolean d3() { return false; }
 }
 """
 
@@ -245,6 +255,11 @@ public class Myron extends mstub.Base {
 
     @Override
     public boolean o3() {
+        return false;
+    }
+
+    @Override
+    public boolean d3() {
         return false;
     }
 }
@@ -423,6 +438,13 @@ def patch_classes3(raw_bytes):
 
     assert found, f"Base class not found in classes3.dex: {BASE_CLASS_DESC}"
     assert patched == len(UNFINAL_METHODS), f"Unfinaled {patched}/{len(UNFINAL_METHODS)} methods"
+
+    assert d[OFF_A9_N_A:OFF_A9_N_A + 4] == ORIG_A9_N_A, (
+        f"Unexpected bytes at A9/n;.a()Z (0x{OFF_A9_N_A:x}): "
+        f"{d[OFF_A9_N_A:OFF_A9_N_A + 4].hex()}"
+    )
+    d[OFF_A9_N_A:OFF_A9_N_A + 4] = NEW_A9_N_A
+    print(f"Patched classes3.dex: A9/n;.a()Z true -> false (hide Master Zoom Ring) at 0x{OFF_A9_N_A:x}")
 
     out, chk = finalize_dex(d)
     print(f"  -> classes3.dex ({len(out)} B, checksum=0x{chk:08x})")

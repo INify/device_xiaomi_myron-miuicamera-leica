@@ -21,10 +21,10 @@ Reproducible patches, CamX configs, SELinux rules, and boot scripts for running 
 
 ```text
 hyperos4-ksu/
-├── patch_miuicamera_6.8.003500.py   # New v1.2.0 APK patcher (madrid 6.8.003500.6, no apktool needed)
+├── patch_miuicamera_6.8.003500.py   # New v1.2.1 APK patcher (madrid 6.8.003500.6, no apktool needed)
 ├── patch_miuicamera_6.7.000710.py   # Stable v1.1.0 APK patcher (pudding 6.7.000710.0)
 ├── module_scripts/                  # Merged boot toggles & watermark extractor
-│   ├── common.sh                    # resetprop helpers (incl. styleVersion=2) + ensure_extra_watermarks()
+│   ├── common.sh                    # resetprop helpers (styleVersion=2, ro.theme_customize=LCC) + ensure_extra_watermarks()
 │   ├── post-fs-data.sh              # Early prop apply
 │   └── service.sh                   # Re-apply props + wait for FBE unlock (60s) + unpack watermarks
 ├── configs/camera/                  # Plain-text CamX configs with FaceColor enabled
@@ -33,19 +33,21 @@ hyperos4-ksu/
 └── patches/                         # Legacy 6.7.000280.0 smali patches (0002, 0012, 0014, 0016, 0017)
 ```
 
-### Feature Matrix (`v1.2.0` on `madrid` `6.8.003500.6`)
+### Feature Matrix (`v1.2.1` on `madrid` `6.8.003500.6`)
 
 - **Base APK:** Xiaomi 18 Pro Max (`madrid`) CN **`OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`)
 - **Expected SHA-256:** `119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d`
 
 | Feature | Status | Implementation |
 | :--- | :--- | :--- |
-| **Leica core & Master lenses (`28/35/50/75/135mm`)** | Verified | Unfinals `madrid` base class + 10 methods in `classes3.dex`; compiles `com.mi.device.{Myron,Myron_gl}` into `classes11.dex` |
+| **Xiaomi 17 Ultra by Leica UI (`LCC`) & `2:3` ratio** | Verified | `common.sh`: `ro.theme_customize=LCC` (rounded viewfinder, square zoom bar, Leica Red `#e20612` accents, icon-only top menu, `2:3` ratio verified at `2730×4096`) |
+| **Hide Master Zoom Ring (`大师变焦环`)** | Verified | `classes3.dex` `A9/n;.a()Z` (`0x1dd158`): `true → false` (hides Common setting, search result, and rotary listener) |
+| **Hide Leica Essential (`徕卡一瞬`, `256`)** | Verified | `classes3.dex` + `classes11.dex`: unfinals `d3()` and overrides `Myron.d3() → false` (removes mode `256`, `徕卡一瞬镜头虚化` in Retain Camera Status, and copy mentions; `myron` HAL lacks `PORTRAIT_BOKEH_CAPS_INFO` / `VTNF`) |
+| **Leica core & Master lenses (`28/35/50/75/135mm`)** | Verified | Unfinals `madrid` base class + 11 methods in `classes3.dex`; compiles `com.mi.device.{Myron,Myron_gl}` into `classes11.dex` |
 | **Color palette (`调色盘`) & expanded parameters** | Verified | `common.sh`: `camera.feature.styleVersion=2` |
 | **Street mode (`225`) crash fix** | Verified | `classes.dex` `Lv6/e;.m()I` (`0x6e94fc`): hardcoded `roleId=65 → 60` (`SATCameraId=5` on `myron`); 28/35/50/75/135mm all capture cleanly |
 | **200MP (`175`) FC fix & Photo 50MP** | Verified | `Myron.o3() → false` (hides incompatible `2亿` entry) + `PixelModule.onCaptureStart` (`0x44f25c`) null check; `163` top-menu `50MP` captures cleanly |
 | **Photo / Video / Portrait / Pro / Document / Front / Slow-Mo / Time-lapse / Panorama / Dual Video / ID Photo** | Verified | Functional on `myron` HyperOS 4.0 (incl. Live Move, Motion Capture, Lab Options) |
-| **Legendary Moment (`256`) bokeh slider** | HAL limited | Captures cleanly, but `FragmentLegendaryBokehAdjust` requires `PORTRAIT_BOKEH_CAPS_INFO` / `bokehConfig.request` (`VTNF`), absent on `myron` HAL |
 | **SuperMoon / Cinematic / ID Card / OCR / 11 hidden watermarks** | `6.7.000710.0` only | Not yet ported from `patch_miuicamera_6.7.000710.py` to `6.8.003500.6` |
 
 ```bash
@@ -152,10 +154,10 @@ chmod +x ./build_ksu_module.sh
 
 ```text
 hyperos4-ksu/
-├── patch_miuicamera_6.8.003500.py   # 新版 v1.2.0 一键 APK 补丁脚本（madrid 6.8.003500.6，无需 apktool）
+├── patch_miuicamera_6.8.003500.py   # 新版 v1.2.1 一键 APK 补丁脚本（madrid 6.8.003500.6，无需 apktool）
 ├── patch_miuicamera_6.7.000710.py   # 稳定版 v1.1.0 一键 APK 补丁脚本（pudding 6.7.000710.0）
 ├── module_scripts/                  # 合并后的启动开关与水印自动解压脚本
-│   ├── common.sh                    # resetprop 封装（含 styleVersion=2）+ ensure_extra_watermarks()
+│   ├── common.sh                    # resetprop 封装（styleVersion=2、ro.theme_customize=LCC）+ ensure_extra_watermarks()
 │   ├── post-fs-data.sh              # 启动早期写入 prop
 │   └── service.sh                   # 开机重申 prop + 等待 FBE 解锁（最长 60s）+ 解压水印
 ├── configs/camera/                  # 已开启 FaceColor 的 CamX 明文配置
@@ -164,19 +166,21 @@ hyperos4-ksu/
 └── patches/                         # 旧版 6.7.000280.0 的 5 个 smali 补丁（0002/0012/0014/0016/0017）
 ```
 
-### 功能清单（`v1.2.0` / `madrid` `6.8.003500.6`）
+### 功能清单（`v1.2.1` / `madrid` `6.8.003500.6`）
 
 - **底包：** 小米 18 Pro Max（`madrid`）CN **`OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`）
 - **预期 SHA-256：** `119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d`
 
 | 功能 | 状态 | 实现方式 |
 | :--- | :--- | :--- |
-| **徕卡核心与大师镜头（`28/35/50/75/135mm`）** | 已验证 | 在 `classes3.dex` 解除 `madrid` 混淆基类及 10 个方法 `final` 限制，编译 `com.mi.device.{Myron,Myron_gl}` 至 `classes11.dex` |
+| **小米 17 Ultra 徕卡版 UI（`LCC`）与 `2:3` 画幅** | 已验证 | `common.sh`：`ro.theme_customize=LCC`（圆角取景框、方正缩放条、徕卡红 `#e20612` 点缀、极简无文字菜单、`2:3` 画幅实拍 `2730×4096`） |
+| **隐藏「大师变焦环」** | 已验证 | `classes3.dex` `A9/n;.a()Z`（`0x1dd158`）：`true → false`（同步隐藏通用设置、设置搜索与旋钮监听） |
+| **隐藏「徕卡一瞬」（`256`）** | 已验证 | `classes3.dex` + `classes11.dex`：解除 `d3()` `final` 并在 `Myron.d3() → false`（移除模式入口、`保留相机状态 → 徕卡一瞬镜头虚化` 及文案；因 `myron` HAL 缺失 `PORTRAIT_BOKEH_CAPS_INFO` / `VTNF`） |
+| **徕卡核心与大师镜头（`28/35/50/75/135mm`）** | 已验证 | 在 `classes3.dex` 解除 `madrid` 混淆基类及 11 个方法 `final` 限制，编译 `com.mi.device.{Myron,Myron_gl}` 至 `classes11.dex` |
 | **调色盘与扩展参数** | 已验证 | `common.sh`：`camera.feature.styleVersion=2` |
 | **街拍模式（`225`）闪退修复** | 已验证 | `classes.dex` `Lv6/e;.m()I`（`0x6e94fc`）：硬编码 `roleId=65 → 60`（`myron` `SATCameraId=5`），5 焦段实拍通过 |
 | **2 亿（`175`）闪退修复与 50MP** | 已验证 | `Myron.o3() → false`（隐藏不兼容 `2亿` 入口）+ `PixelModule.onCaptureStart`（`0x44f25c`）判空；`163` 顶部 `5000万` 实拍正常 |
 | **拍照/录像/人像/专业/文档/前置/慢动作/延时/全景/前后双景/证件照** | 已验证 | `myron` HyperOS 4.0 实测正常（含实况运镜、动态抓拍、实验室选项） |
-| **传奇一瞬（`256`）虚化调节** | HAL 受限 | 拍照正常，但 `FragmentLegendaryBokehAdjust` 依赖 `myron` HAL 缺失的 `PORTRAIT_BOKEH_CAPS_INFO` / `bokehConfig.request`（`VTNF`） |
 | **超级月亮 / 电影模式 / 拍身份证 / OCR / 11 款隐藏水印** | 仅 `6.7.000710.0` | 尚未从 `patch_miuicamera_6.7.000710.py` 移植至 `6.8.003500.6` |
 
 ```bash

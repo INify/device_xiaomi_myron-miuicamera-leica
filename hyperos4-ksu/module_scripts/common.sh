@@ -30,6 +30,8 @@ apply_toggles() {
   set_prop camera.feature.isSupportIdPhoto true
   # Filter color palette (调色盘) + expanded parameters + save/import/share
   set_prop camera.feature.styleVersion 2
+  # Xiaomi 17 Ultra by Leica / Leitzphone camera UI (includes 2:3 ratio & Leica red accents)
+  set_prop ro.theme_customize LCC
 }
 
 ensure_extra_watermarks() {
