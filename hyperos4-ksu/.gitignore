@@ -7,11 +7,14 @@ out/
 
 # Proprietary binaries and packages (never commit)
 *.apk
+*.dex
+*.class
 *.so
 *.bin
 *.dlc
 *.zip
 *.img
+*.log
 
 # Signing keys and keystores (never commit)
 *.jks

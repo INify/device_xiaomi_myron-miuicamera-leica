@@ -7,40 +7,51 @@
 <a id="english"></a>
 ## English
 
-This repository ports [`lolipuru/device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica) to **stock HyperOS 4.0 (Android 17)** on **Poco F8 Ultra (`myron`)** as a **single KernelSU + `nomount` module** (`myron_leica_camera` **v1.1.0**). No standalone Xposed/Vector camera unlock module or separate property-toggle module is needed.
+This repository ports [`lolipuru/device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica) to **stock HyperOS 4.0 (Android 17)** on **Poco F8 Ultra (`myron`)** as a **single KernelSU + `nomount` module** (`myron_leica_camera`). No standalone Xposed/Vector camera unlock module or separate property-toggle module is needed.
 
-> **Disclaimer:** No proprietary Xiaomi APKs, OTA images, `.so` binaries, or signing keystores are distributed in this repository. Supply your own locally extracted files when building.
+> **Disclaimer:** No proprietary Xiaomi APKs, OTA images, DEX files, watermark assets, `.so` binaries, or signing keystores are distributed in this repository. Supply your own locally extracted files when building.
 
-### Current Target (Recommended)
+### Supported Bases
 - **Device:** Poco F8 Ultra (`myron`, EEA `25102PCBEG`)
 - **Host ROM:** HyperOS 4.0 (`OS4.0.1.0.XPMEUXM` / Android 17)
-- **Base Camera APK:** Xiaomi 17 (`pudding`) CN **`OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0** (`versionCode=670007100`)
 - **Root / Mount:** KernelSU (`ksud 3.0.0`) + `nomount` metamodule
 
-### What's Unlocked (`v1.1.0`)
-
-| Area | Features | Method |
+| Base Camera APK | Patcher | Status |
 | :--- | :--- | :--- |
-| **Leica core** | Leica Authentic / Vibrant, filters, Master lenses (`28/35/50/75/135mm`), Dolby Vision video, FastShot, 12.5M RAW, UltraRAW (16-bit lossless DNG) | `Myron` overrides in `classes12.dex` + 3 `.so` binary patches |
-| **Street mode fix** | Fixes crash in Street mode (`225`) on `myron` HAL (`roleId=65 → 60` fallback) | `x6.e.o()` patch in `classes.dex` |
-| **`FaceColor` pipeline** | Restores `com.xiaomi.plugin.facecolor` on SAT/dual-bokeh snapshot (`persist.vendor.camera.facecolor.enabled=0/1` hot toggle) | `hyperos4-ksu/configs/camera/` |
-| **Hidden modes** | SuperMoon (`188`), Cinematic (`227`), ID Card capture (`182`), OCR text extraction | `Myron.{z6,D2}` (`classes12.dex`) + `Te.b.{V0,n1}` (`classes4.dex`) |
-| **Hidden watermarks** | Leica (`2, 88–92, 104, 111`) + CN check-in/tag (`9, 10, 11`), auto-extracted from APK on boot | `WmUnlock` + 10 `LRg/{u..D}` guards (`classes5.dex`) + `service.sh` |
-| **Hidden toggles** | Lab Options (`camera.lab.options=true`), ID Photo (`camera.feature.isSupportIdPhoto=true`) | `hyperos4-ksu/module_scripts/` via `resetprop` |
+| **Xiaomi 18 Pro Max (`madrid`) CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`) | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **New (v1.2.0)** — No `apktool` needed; adds color palette (`styleVersion=2`), fixes Street `225` & 200MP `175` FC |
+| **Xiaomi 17 (`pudding`) CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0** (`versionCode=670007100`) | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **Stable (v1.1.0)** — Includes SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
 
-**Verified and excluded:** AI Composition (`168`) / Posture Guide (`libHawk.so` mismatch exit + CN cloud `avatar-ai.sec.miui.com`), video watermark (`watermarkV2.so` HAL unsupported), Magic Clone (`185`, missing `libfenshen_snpe.so`), and redundant/debug props (`camera.photo.manually.focus.enabled`, `camera.debug.preview.10bit`, `highDynamicColor.forceEnable`, `ev.adjust.rect.enabled`).
+### What's New in `v1.2.0` (`6.8.003500.6` from `madrid`)
 
-### Quick Start (`6.7.000710.0`)
+| Area | Status | Method |
+| :--- | :--- | :--- |
+| **Device overrides (`com.mi.device.Myron`)** | Verified | Unfinals `madrid` obfuscated base class + 10 methods in `classes3.dex`; compiles `Myron` / `Myron_gl` into `classes11.dex` (zoom arrays, Master lenses `28/35/50/75/135mm`, `ultra_tele`, shutter speeds, branding) |
+| **Street mode (`225`) crash fix** | Verified | `classes.dex` `Lv6/e;.m()I`: patches hardcoded `roleId=65 → 60` (SAT camera id `5` on `myron`); all 5 focal lengths capture cleanly |
+| **200MP (`175`) FC fix & 50MP** | Verified | `Myron.o3() → false` (removes incompatible `2亿` entry) + `PixelModule.onCaptureStart` null check in `classes.dex`; Photo (`163`) top-menu `50MP` captures cleanly |
+| **Color palette (`调色盘`) & toggles** | Verified | `hyperos4-ksu/module_scripts/common.sh`: `camera.feature.styleVersion=2`, `camera.lab.options=true`, `camera.feature.isSupportIdPhoto=true` |
+| **Known HAL limitation** | Limited | Legendary Moment (`256`) shoots cleanly, but `FragmentLegendaryBokehAdjust` cannot appear because `myron` HAL lacks `PORTRAIT_BOKEH_CAPS_INFO` / `bokehConfig.request` (`VTNF`) |
+
+### Quick Start (`6.8.003500.6` — `madrid`)
+
+Expected source APK SHA-256: `119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d`
 
 ```bash
-python3 ./hyperos4-ksu/patch_miuicamera_6.7.000710.py \
-  --input ./inputs/MiuiCamera_6.7.000710.0_cn.apk \
-  --output ./MiuiCamera_6.7.000710.0_myron_signed.apk \
-  --keystore /path/to/local.jks \
+# 1. Generate your own local keystore once (never commit it)
+keytool -genkeypair -v -keystore ./local_port.jks -alias leicaport \
+  -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android \
+  -dname "CN=LocalPort"
+
+# 2. Patch & sign MiuiCamera.apk (requires JDK 11+ and Android SDK d8/zipalign/apksigner; no apktool needed)
+python3 ./hyperos4-ksu/patch_miuicamera_6.8.003500.py \
+  --input ./inputs/MiuiCamera_6.8.003500.6_madrid.apk \
+  --output ./MiuiCamera_6.8.003500.6_myron_signed.apk \
+  --keystore ./local_port.jks \
   --ks-pass android --key-alias leicaport
 ```
 
-Package the signed APK together with the patched `.so` libraries, `hyperos4-ksu/configs/camera/`, `hyperos4-ksu/sepolicy.rule`, and `hyperos4-ksu/module_scripts/{common.sh,post-fs-data.sh,service.sh}` under the top-level `product/` and `odm/` layout for `nomount`.
+For `6.7.000710.0` (`v1.1.0`), replace the script with `./hyperos4-ksu/patch_miuicamera_6.7.000710.py`.
+
+Package the signed APK together with the patched `.so` libraries, `hyperos4-ksu/configs/camera/`, `hyperos4-ksu/sepolicy.rule`, and `hyperos4-ksu/module_scripts/{common.sh,post-fs-data.sh,service.sh}` under the top-level `product/` and `odm/` layout for `nomount`. When upgrading `versionCode` across bases, clear both `/data/dalvik-cache/*/*MiuiCamera*` and stale `/data/system/package_cache/*/MiuiCamera-*` before rebooting (see troubleshooting notes in `hyperos4-ksu/README.md`).
 
 For full `.so` patch offsets, module layout, `nomount` upgrade notes, and the legacy `6.7.000280.0` (`build_ksu_module.sh`) workflow, see **[`hyperos4-ksu/README.md`](hyperos4-ksu/README.md)**.
 
@@ -53,40 +64,51 @@ For full `.so` patch offsets, module layout, `nomount` upgrade notes, and the le
 <a id="中文"></a>
 ## 中文
 
-本仓库将 [`lolipuru/device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica) 适配到 **Poco F8 Ultra（`myron`）原生澎湃 OS 4.0（Android 17）**，整合为**单一 KernelSU + `nomount` 模块**（`myron_leica_camera` **v1.1.0**），无需额外的 Vector/Xposed 相机解锁模块或独立的 prop 开关模块。
+本仓库将 [`lolipuru/device_xiaomi_myron-miuicamera-leica`](https://github.com/lolipuru/device_xiaomi_myron-miuicamera-leica) 适配到 **Poco F8 Ultra（`myron`）原生澎湃 OS 4.0（Android 17）**，整合为**单一 KernelSU + `nomount` 模块**（`myron_leica_camera`），无需额外的 Vector/Xposed 相机解锁模块或独立的 prop 开关模块。
 
-> **声明：** 本仓库不分发任何小米原厂 APK、官方 OTA 包、专有 `.so` 二进制文件或签名密钥，请在本地提取后自行构建。
+> **声明：** 本仓库不分发任何小米原厂 APK、官方 OTA 包、DEX 文件、水印素材、专有 `.so` 二进制文件或签名密钥，请在本地提取后自行构建。
 
-### 当前推荐版本
+### 支持的底包版本
 - **设备：** Poco F8 Ultra（`myron`，EEA 版 `25102PCBEG`）
 - **宿主系统：** 澎湃 OS 4.0（`OS4.0.1.0.XPMEUXM` / Android 17）
-- **底包相机：** 小米 17（`pudding`）CN **`OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0**（`versionCode=670007100`）
 - **Root / 挂载：** KernelSU（`ksud 3.0.0`）+ `nomount` 元模块
 
-### 已解锁功能（`v1.1.0`）
-
-| 分类 | 功能 | 实现方式 |
+| 底包相机 APK | 补丁脚本 | 状态 |
 | :--- | :--- | :--- |
-| **徕卡核心** | 徕卡经典/生动、全套滤镜、大师镜头（`28/35/50/75/135mm`）、杜比视界视频、街拍、12.5M RAW、UltraRAW（16-bit 无损 DNG） | `classes12.dex` 覆写 `Myron` + 3 个 `.so` 二进制补丁 |
-| **街拍修复** | 修复 `myron` HAL 缺失 `roleId=65` 导致的街拍模式（`225`）闪退（回退至 `roleId=60`） | `classes.dex` 修补 `x6.e.o()` |
-| **`FaceColor` 管线** | 恢复 SAT / 双摄虚化抓拍中的 `com.xiaomi.plugin.facecolor`（支持 `persist.vendor.camera.facecolor.enabled=0/1` 热切换） | `hyperos4-ksu/configs/camera/` |
-| **隐藏模式** | 超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR 提取文字 | `Myron.{z6,D2}`（`classes12.dex`）+ `Te.b.{V0,n1}`（`classes4.dex`） |
-| **隐藏水印** | 徕卡水印（`2, 88–92, 104, 111`）+ 打卡水印（`9, 10, 11`），开机自动从 APK 解压 | `WmUnlock` + 10 个 `LRg/{u..D}` 守卫（`classes5.dex`）+ `service.sh` |
-| **隐藏开关** | 实验室选项（`camera.lab.options=true`）、证件照（`camera.feature.isSupportIdPhoto=true`） | `hyperos4-ksu/module_scripts/`（`resetprop`） |
+| **小米 18 Pro Max（`madrid`）CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`） | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **新版（v1.2.0）** — 无需 `apktool`，支持调色盘（`styleVersion=2`），修复街拍 `225` 与 2 亿 `175` 闪退 |
+| **小米 17（`pudding`）CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0**（`versionCode=670007100`） | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **稳定版（v1.1.0）** — 含超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR、11 款隐藏水印 |
 
-**已实测并排除：** AI 帮拍（`168`）/ 姿势引导构图（`libHawk.so` 触发机型/版本不匹配退出且依赖国行云端 `avatar-ai.sec.miui.com`）、视频水印（`watermarkV2.so` HAL 不支持）、魔法分身（`185`，缺 `libfenshen_snpe.so`），以及冗余/纯调试 prop（`camera.photo.manually.focus.enabled`、`camera.debug.preview.10bit`、`highDynamicColor.forceEnable`、`ev.adjust.rect.enabled`）。
+### `v1.2.0` 更新内容（`madrid` `6.8.003500.6`）
 
-### 快速构建（`6.7.000710.0`）
+| 分类 | 状态 | 实现方式 |
+| :--- | :--- | :--- |
+| **机型覆写（`com.mi.device.Myron`）** | 已验证 | 在 `classes3.dex` 解除混淆基类及 10 个方法 `final` 限制，编译 `Myron` / `Myron_gl` 写入 `classes11.dex`（变焦档位、大师镜头 `28/35/50/75/135mm`、`ultra_tele`、快门范围、机型标识） |
+| **街拍模式（`225`）闪退修复** | 已验证 | `classes.dex` 修补 `Lv6/e;.m()I`：硬编码 `roleId=65 → 60`（`myron` SAT 相机 ID `5`），5 焦段实拍通过 |
+| **2 亿（`175`）闪退修复与 50MP** | 已验证 | `Myron.o3() → false`（移除不兼容 `2亿` 入口）+ `PixelModule.onCaptureStart` 判空；普通拍照（`163`）顶部 `5000万` 实拍正常 |
+| **调色盘与隐藏开关** | 已验证 | `hyperos4-ksu/module_scripts/common.sh`：`camera.feature.styleVersion=2`、`camera.lab.options=true`、`camera.feature.isSupportIdPhoto=true` |
+| **已知 HAL 限制** | 受限 | 传奇一瞬（`256`）可正常成片，但 `myron` HAL 缺少 `PORTRAIT_BOKEH_CAPS_INFO` / `bokehConfig.request`（`VTNF`），无法弹出 `FragmentLegendaryBokehAdjust` |
+
+### 快速构建（`6.8.003500.6` — `madrid`）
+
+原版 APK 预期 SHA-256：`119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d`
 
 ```bash
-python3 ./hyperos4-ksu/patch_miuicamera_6.7.000710.py \
-  --input ./inputs/MiuiCamera_6.7.000710.0_cn.apk \
-  --output ./MiuiCamera_6.7.000710.0_myron_signed.apk \
-  --keystore /path/to/local.jks \
+# 1. 首次本地生成签名密钥（切勿提交到仓库）
+keytool -genkeypair -v -keystore ./local_port.jks -alias leicaport \
+  -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android \
+  -dname "CN=LocalPort"
+
+# 2. 修补并签名 MiuiCamera.apk（仅需 JDK 11+ 与 Android SDK 的 d8/zipalign/apksigner，无需 apktool）
+python3 ./hyperos4-ksu/patch_miuicamera_6.8.003500.py \
+  --input ./inputs/MiuiCamera_6.8.003500.6_madrid.apk \
+  --output ./MiuiCamera_6.8.003500.6_myron_signed.apk \
+  --keystore ./local_port.jks \
   --ks-pass android --key-alias leicaport
 ```
 
-将签名后的 APK 连同修补后的 `.so`、`hyperos4-ksu/configs/camera/`、`hyperos4-ksu/sepolicy.rule` 以及 `hyperos4-ksu/module_scripts/{common.sh,post-fs-data.sh,service.sh}` 按 `nomount` 顶层 `product/`、`odm/` 目录打包成 KernelSU 模块即可。
+如需构建 `6.7.000710.0`（`v1.1.0`），改用 `./hyperos4-ksu/patch_miuicamera_6.7.000710.py`。
+
+将签名后的 APK 连同修补后的 `.so`、`hyperos4-ksu/configs/camera/`、`hyperos4-ksu/sepolicy.rule` 以及 `hyperos4-ksu/module_scripts/{common.sh,post-fs-data.sh,service.sh}` 按 `nomount` 顶层 `product/`、`odm/` 目录打包成 KernelSU 模块即可。跨版本升级时请同步清理 `/data/dalvik-cache/*/*MiuiCamera*` 与旧的 `/data/system/package_cache/*/MiuiCamera-*` 后重启（避免顶部 `照片像素：%s` 显示异常）。
 
 完整的 `.so` 补丁偏移、模块目录结构、`nomount` 跨版本升级提示以及旧版 `6.7.000280.0`（`build_ksu_module.sh`）说明，请查看 **[`hyperos4-ksu/README.md`](hyperos4-ksu/README.md)**。
 

@@ -28,6 +28,8 @@ apply_toggles() {
   set_prop camera.lab.options true
   # More modes -> 证件照 (ID Photo)
   set_prop camera.feature.isSupportIdPhoto true
+  # Filter color palette (调色盘) + expanded parameters + save/import/share
+  set_prop camera.feature.styleVersion 2
 }
 
 ensure_extra_watermarks() {
