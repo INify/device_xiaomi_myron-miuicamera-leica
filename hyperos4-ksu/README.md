@@ -21,7 +21,7 @@ Reproducible patches, CamX configs, SELinux rules, and boot scripts for running 
 
 ```text
 hyperos4-ksu/
-├── patch_miuicamera_6.8.003500.py   # Recommended v1.2.2 APK patcher (madrid 6.8.003500.6, incl. 6.7 unlocks)
+├── patch_miuicamera_6.8.003500.py   # Recommended v1.2.3 APK patcher (madrid 6.8.003500.6, incl. 6.7 unlocks & preset fixes)
 ├── patch_miuicamera_6.7.000710.py   # Stable v1.1.0 APK patcher (pudding 6.7.000710.0)
 ├── module_scripts/                  # Merged boot toggles & watermark extractor
 │   ├── common.sh                    # resetprop helpers (styleVersion=2, ro.theme_customize=LCC) + ensure_extra_watermarks()
@@ -33,7 +33,7 @@ hyperos4-ksu/
 └── patches/                         # Legacy 6.7.000280.0 smali patches (0002, 0012, 0014, 0016, 0017)
 ```
 
-### Feature Matrix (`v1.2.2` on `madrid` `6.8.003500.6`)
+### Feature Matrix (`v1.2.3` on `madrid` `6.8.003500.6`)
 
 - **Base APK:** Xiaomi 18 Pro Max (`madrid`) CN **`OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`)
 - **Expected SHA-256:** `119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d`
@@ -52,6 +52,8 @@ hyperos4-ksu/
 | **Color palette (`调色盘`) & expanded parameters** | Verified | `common.sh`: `camera.feature.styleVersion=2` |
 | **Street mode (`225`) crash fix** | Verified | `classes.dex` `Lv6/e;.m()I` (`0x6e94fc`): hardcoded `roleId=65 → 60` (`SATCameraId=5` on `myron`); 28/35/50/75/135mm all capture cleanly |
 | **200MP (`175`) FC fix & Photo 50MP** | Verified | `Myron.o3() → false` (hides incompatible `2亿` entry) + `PixelModule.onCaptureStart` (`0x44f25c`) null check; `163` top-menu `50MP` captures cleanly |
+| **Pro preset (`C0`/`C1`) crash fix** | Verified | `classes3.dex`: `U9/j0;.Wu()V` (`0x2c7a34`, `isAdded()` + `V`/`O` null checks) & `U9/j0;.bt(String)V` (`0x2c7d0c`, `isAdded()`) prevent `IllegalStateException` on rapid exit after saving |
+| **Pro preset dialog UI fixes** | Verified | `classes.dex`: `E4/v$a;.i` (`0x221f38`, divider `-6 → -9`) & `E4/v$b;.v` (`0x222774`, split `-5 → -8`) restore icons on all 8 Palette V2 params and move divider below Metering Mode; `E4/v$b.{v,x}` swap `0x7f06038e` → `0x7f060b14` (`style_dialog_text`, `#80000000` day / `#66ffffff` night) |
 | **Photo / Video / Portrait / Pro / Document / Front / Slow-Mo / Time-lapse / Panorama / Dual Video / ID Photo** | Verified | Functional on `myron` HyperOS 4.0 (incl. Live Move, Motion Capture, Lab Options) |
 
 ```bash
@@ -158,7 +160,7 @@ chmod +x ./build_ksu_module.sh
 
 ```text
 hyperos4-ksu/
-├── patch_miuicamera_6.8.003500.py   # 推荐 v1.2.2 一键 APK 补丁脚本（madrid 6.8.003500.6，已含 6.7 解锁）
+├── patch_miuicamera_6.8.003500.py   # 推荐 v1.2.3 一键 APK 补丁脚本（madrid 6.8.003500.6，含 6.7 解锁与预设修复）
 ├── patch_miuicamera_6.7.000710.py   # 稳定版 v1.1.0 一键 APK 补丁脚本（pudding 6.7.000710.0）
 ├── module_scripts/                  # 合并后的启动开关与水印自动解压脚本
 │   ├── common.sh                    # resetprop 封装（styleVersion=2、ro.theme_customize=LCC）+ ensure_extra_watermarks()
@@ -170,7 +172,7 @@ hyperos4-ksu/
 └── patches/                         # 旧版 6.7.000280.0 的 5 个 smali 补丁（0002/0012/0014/0016/0017）
 ```
 
-### 功能清单（`v1.2.2` / `madrid` `6.8.003500.6`）
+### 功能清单（`v1.2.3` / `madrid` `6.8.003500.6`）
 
 - **底包：** 小米 18 Pro Max（`madrid`）CN **`OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`）
 - **预期 SHA-256：** `119304de7ef2532c6973187594a1fe3f6b8d7f86d1e8df27c27fb7db48736b8d`
@@ -189,6 +191,8 @@ hyperos4-ksu/
 | **调色盘与扩展参数** | 已验证 | `common.sh`：`camera.feature.styleVersion=2` |
 | **街拍模式（`225`）闪退修复** | 已验证 | `classes.dex` `Lv6/e;.m()I`（`0x6e94fc`）：硬编码 `roleId=65 → 60`（`myron` `SATCameraId=5`），5 焦段实拍通过 |
 | **2 亿（`175`）闪退修复与 50MP** | 已验证 | `Myron.o3() → false`（隐藏不兼容 `2亿` 入口）+ `PixelModule.onCaptureStart`（`0x44f25c`）判空；`163` 顶部 `5000万` 实拍正常 |
+| **专业模式参数预设（`C0`/`C1`）闪退修复** | 已验证 | `classes3.dex`：`U9/j0;.Wu()V`（`0x2c7a34`，`isAdded()` + `V`/`O` 判空）与 `U9/j0;.bt(String)V`（`0x2c7d0c`，`isAdded()`）修复保存后立即退出/重载引发的 `IllegalStateException` |
+| **专业模式新建预设弹窗 UI 修复** | 已验证 | `classes.dex`：`E4/v$a;.i`（`0x221f38`，分隔线 `-6 → -9`）与 `E4/v$b;.v`（`0x222774`，分段 `-5 → -8`）恢复 8 项调色盘图标并将横线移回「测光模式」下方；`E4/v$b.{v,x}` 改用 `0x7f060b14`（`style_dialog_text`，日间 `#80000000` / 夜间 `#66ffffff`） |
 | **拍照/录像/人像/专业/文档/前置/慢动作/延时/全景/前后双景/证件照** | 已验证 | `myron` HyperOS 4.0 实测正常（含实况运镜、动态抓拍、实验室选项） |
 
 ```bash

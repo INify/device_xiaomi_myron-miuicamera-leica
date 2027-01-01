@@ -16,6 +16,13 @@ class lookups match `.class` headers so it stays safe on case-insensitive filesy
    - PixelModule.onCaptureStart at 0x44f25c..0x44f29c: removes no-op Pe.b.L1() call
      and inserts `if-eqz` null check before mPixelManager.b(), preventing FC when
      myron HAL lacks `ultraPixelCaptureDuration`.
+   - E4/v$a;.i at 0x221f38 & E4/v$b;.v at 0x222774: fixes hardcoded Palette V1 count
+     (5 / divider -6) -> Palette V2 count (8 / divider -9) so the first 3 palette
+     params (饱和度/影调/柔光) render with icons and the horizontal divider sits
+     below 测光模式.
+   - E4/v$b;.v at 0x2227e8 & E4/v$b;.x at 0x222e8e: swaps ultra-faint
+     manual_workspace_add_text_color (0x7f06038e, #3d000000) -> style_dialog_text
+     (0x7f060b14, #80000000 day / #66ffffff night) for readable middle & bottom rows.
    - Adds com.android.camera.compat.WmUnlock.isUnlocked(com.xiaomi.cam.watermark.a)
      and guards all 10 LimitationUtil predicates (LGg/{t,u,v,w,x,y,z,A,B,C};.invoke)
      to keep the 11 hidden Leica (2, 88-92, 104, 111) and CN tag (9, 10, 11) watermarks.
@@ -27,6 +34,9 @@ class lookups match `.class` headers so it stays safe on case-insensitive filesy
      hardware-only Master Zoom Ring (`大师变焦环`) setting and search entry under LCC UI.
    - Patches Pe/b;.b1()Z at 0x29cc4c (ID Card mode 182) and Pe/b;.x1()Z at 0x29cf58 (OCR)
      to bypass the global/EEA `Pe.b.K()` gate (`return true` + nop padding).
+   - Patches U9/j0;.Wu()V at 0x2c7a34 and U9/j0;.bt(String)V at 0x2c7d0c to guard with
+     `isAdded()` (plus null checks for V/O in Wu), fixing IllegalStateException crash when
+     saving a Pro mode preset (C0/C1) and exiting/reloading before the callback finishes.
    - Recomputes DEX SHA-1 signature and Adler32 checksum.
 3. classes11.dex (newly compiled with javac + d8):
    - Compiles com.mi.device.Myron (extends the unfinaled madrid base class via JVM
@@ -100,6 +110,95 @@ ORIG_PE_B_X1 = bytes.fromhex(
 )
 NEW_PE_B_X1 = bytes.fromhex("12100f00") + b"\x00" * (len(ORIG_PE_B_X1) - 4)
 
+# Bytecode patches for classes3.dex: guard U9/j0;.Wu()V and U9/j0;.bt(String)V with isAdded()
+# Fixes FragmentManualWorkspace (j0) "not attached to a context" crash after saving Pro presets.
+OFF_U9_J0_WU = 0x2C7A34  # code_off=0x2c7a24, 93 code units (186 bytes), tries=0
+ORIG_U9_J0_WU = bytes.fromhex(
+    "5450b03338005a001f00f40c6e10f0a000000c006e10914605000c011402ea0b077f6e20833c21000a01"
+    "7100051900000a02120338023d007210d0b100000a021244354236005452a9336e208e473200"
+    "6e108a4605000c026e10e23b02000c021404df0b077f6e20833c4200"
+    "6e108a4605000c026e10e23b02000c021404db0b077f6e20833c4200"
+    "7210d0b100006e10914605000c001402e90b077f6e20833c2000"
+    "5455a9336e531b4415130e005455a9336e511b4435310e00"
+)
+_NEW_U9_J0_WU_BODY = bytes.fromhex(
+    "6e109c460500"  # invoke-virtual {v5}, Landroidx/fragment/app/Fragment;.isAdded:()Z
+    "0a00"          # move-result v0
+    "38003300"      # if-eqz v0, :ret (0037)
+    "5450b033"      # iget-object v0, v5, LU9/N;.V:LU9/a;
+    "38002f00"      # if-eqz v0, :ret (0037)
+    "5452a933"      # iget-object v2, v5, LU9/N;.O:Landroidx/recyclerview/widget/RecyclerView;
+    "38022b00"      # if-eqz v2, :ret (0037)
+    "1f00f40c"      # check-cast v0, LU9/q0;
+    "6e10f0a00000"  # invoke-virtual {v0}, Lcom/xiaomi/microfilm/vlog/vv/w;.getList:()Ljava/util/List;
+    "0c00"          # move-result-object v0
+    "6e1091460500"  # invoke-virtual {v5}, Landroidx/fragment/app/Fragment;.getResources:()Landroid/content/res/Resources;
+    "0c01"          # move-result-object v1
+    "1403ea0b077f"  # const v3, #0x7f070bea (manual_workspace_bottom_rv_padding)
+    "6e20833c3100"  # invoke-virtual {v1, v3}, Landroid/content/res/Resources;.getDimensionPixelSize:(I)I
+    "0a01"          # move-result v1
+    "710005190000"  # invoke-static {}, LK2/b;.W:()Z
+    "0a04"          # move-result v4
+    "1203"          # const/4 v3, #0
+    "38041000"      # if-eqz v4, :phone (0034)
+    "7210d0b10000"  # invoke-interface {v0}, Ljava/util/List;.size:()I
+    "0a00"          # move-result v0
+    "1244"          # const/4 v4, #4
+    "35400900"      # if-ge v0, v4, :phone (0034)
+    "6e208e473200"  # invoke-virtual {v2, v3}, Landroidx/recyclerview/widget/RecyclerView;.setClipToPadding:(Z)V
+    "6e531b441213"  # invoke-virtual {v2, v1, v3, v1, v3}, Landroid/view/View;.setPadding:(IIII)V
+    "0e00"          # return-void
+    "6e511b443231"  # :phone invoke-virtual {v2, v3, v1, v3, v1}, Landroid/view/View;.setPadding:(IIII)V
+    "0e00"          # :ret return-void
+)
+NEW_U9_J0_WU = _NEW_U9_J0_WU_BODY + b"\x00" * (len(ORIG_U9_J0_WU) - len(_NEW_U9_J0_WU_BODY))
+
+OFF_U9_J0_BT = 0x2C7D0C  # code_off=0x2c7cfc, 77 code units (154 bytes), tries=0
+ORIG_U9_J0_BT = bytes.fromhex(
+    "5450b0331f00f40c5251d6476e207e2b10000c00"
+    "5451b0331f01f40c6e101dae0100"
+    "5451b0331f01f40c6e101dae0100"
+    "5451b0331f01f40c6e107d2a01000c01"
+    "6e108a460500"
+    "5252d6471c03f80c71102f2a03000c031a04c46e5b34ed33"
+    "6e301d2a13066e20342a23006e30252a23001f03f80c"
+    "5456b0331f06f40c6e20772a360012066e10102b05000a006e40d62935066e10152b05000e00"
+)
+_NEW_U9_J0_BT_BODY = bytes.fromhex(
+    "6e109c460500"  # invoke-virtual {v5}, Landroidx/fragment/app/Fragment;.isAdded:()Z
+    "0a00"          # move-result v0
+    "38003d00"      # if-eqz v0, :ret (0041)
+    "5450b033"      # iget-object v0, v5, LU9/N;.V:LU9/a;
+    "1f00f40c"      # check-cast v0, LU9/q0;
+    "5251d647"      # iget v1, v5, Lcom/android/camera/fragment/g;.mCurrentMode:I
+    "6e207e2b1000"  # invoke-virtual {v0, v1}, LU9/q0;.k:(I)[Ljava/lang/String;
+    "0c00"          # move-result-object v0
+    "5451b033"      # iget-object v1, v5, LU9/N;.V:LU9/a;
+    "1f01f40c"      # check-cast v1, LU9/q0;
+    "6e107d2a0100"  # invoke-virtual {v1}, LU9/a;.getWorkspaceDir:()Ljava/lang/String;
+    "0c01"          # move-result-object v1
+    "5252d647"      # iget v2, v5, Lcom/android/camera/fragment/g;.mCurrentMode:I
+    "1c03f80c"      # const-class v3, LU9/s0;
+    "71102f2a0300"  # invoke-static {v3}, LU9/T;.d:(Ljava/lang/Class;)LU9/T;
+    "0c03"          # move-result-object v3
+    "1a04c46e"      # const-string v4, "Manual"
+    "5b34ed33"      # iput-object v4, v3, LU9/T;.s:Ljava/lang/String;
+    "6e301d2a1306"  # invoke-virtual {v3, v1, v6}, LU9/T;.L:(Ljava/lang/String;Ljava/lang/String;)V
+    "6e20342a2300"  # invoke-virtual {v3, v2}, LU9/T;.i:(I)V
+    "6e30252a2300"  # invoke-virtual {v3, v2, v0}, LU9/T;.T:(I[Ljava/lang/String;)V
+    "1f03f80c"      # check-cast v3, LU9/s0;
+    "5456b033"      # iget-object v6, v5, LU9/N;.V:LU9/a;
+    "1f06f40c"      # check-cast v6, LU9/q0;
+    "6e20772a3600"  # invoke-virtual {v6, v3}, LU9/a;.b:(LU9/T;)I
+    "1206"          # const/4 v6, #0
+    "6e10102b0500"  # invoke-virtual {v5}, LU9/j0;.Et:()I
+    "0a00"          # move-result v0
+    "6e40d6293506"  # invoke-virtual {v5, v3, v6, v0}, LU9/N;.ku:(LU9/T;ZI)V
+    "6e10152b0500"  # invoke-virtual {v5}, LU9/j0;.Wu:()V
+    "0e00"          # :ret return-void
+)
+NEW_U9_J0_BT = _NEW_U9_J0_BT_BODY + b"\x00" * (len(ORIG_U9_J0_BT) - len(_NEW_U9_J0_BT_BODY))
+
 # Bytecode patch constants for classes.dex (6.8.003500.6)
 OFF_LV6_E_M = 0x6E94FC
 ORIG_LV6_E_M = bytes.fromhex("13034100")  # const/16 v3, #65
@@ -143,6 +242,28 @@ NEW_PIXEL_INSNS = bytes.fromhex(
 )
 OFF_PIXEL_NEXT_INSN = 0x44F29C
 EXPECT_PIXEL_NEXT_INSN = bytes.fromhex("6f3037914305")  # invoke-super
+
+# Bytecode patches for classes.dex: Pro mode preset dialog UI bugs (E4/v$a, E4/v$b)
+# 1) Divider threshold in E4/v$a;.i: childCount - 6 -> childCount - 9 (Palette V2 has 8 items)
+OFF_E4V_A_DIV = 0x221F38
+ORIG_E4V_A_DIV = bytes.fromhex("d8040efa")  # add-int/lit8 v4, v14, #-6
+NEW_E4V_A_DIV = bytes.fromhex("d8040ef7")   # add-int/lit8 v4, v14, #-9
+
+# 2) Middle/bottom split in E4/v$b;.v: list.size() - 5 -> list.size() - 8
+#    Drops redundant `if-gt v11, v15, 00ad` (already guaranteed v15 >= 5 by 0088)
+#    to fit `add-int/lit8 v13, v13, #-8` + nop in the exact original 18 bytes.
+OFF_E4V_B_SPLIT = 0x222774
+ORIG_E4V_B_SPLIT = bytes.fromhex("36fb190072106bc005000a0db1bd35df1200")
+NEW_E4V_B_SPLIT = bytes.fromhex("72106bc005000a0dd80d0df835df13000000")
+
+# 3) Readable text/icon color: 0x7f06038e (#3d000000) -> 0x7f060b14 (style_dialog_text, #80000000)
+OFF_E4V_B_V_COLOR = 0x2227E8
+ORIG_E4V_B_V_COLOR = bytes.fromhex("140f8e03067f")  # const v15, 0x7f06038e
+NEW_E4V_B_V_COLOR = bytes.fromhex("140f140b067f")   # const v15, 0x7f060b14
+
+OFF_E4V_B_X_COLOR = 0x222E8E
+ORIG_E4V_B_X_COLOR = bytes.fromhex("14008e03067f")  # const v0, 0x7f06038e
+NEW_E4V_B_X_COLOR = bytes.fromhex("1400140b067f")   # const v0, 0x7f060b14
 
 STUB_BASE_JAVA = """\
 package mstub;
@@ -502,6 +623,18 @@ def patch_classes1(raw_bytes):
     )
     print(f"Patched classes.dex: PixelModule.onCaptureStart() null check at 0x{OFF_PIXEL_ON_CAPTURE_START:x}")
 
+    for label, off, orig, new in (
+        ("E4/v$a.i divider -6 -> -9", OFF_E4V_A_DIV, ORIG_E4V_A_DIV, NEW_E4V_A_DIV),
+        ("E4/v$b.v palette split -5 -> -8", OFF_E4V_B_SPLIT, ORIG_E4V_B_SPLIT, NEW_E4V_B_SPLIT),
+        ("E4/v$b.v palette color 0x7f06038e -> 0x7f060b14", OFF_E4V_B_V_COLOR, ORIG_E4V_B_V_COLOR, NEW_E4V_B_V_COLOR),
+        ("E4/v$b.x detail color 0x7f06038e -> 0x7f060b14", OFF_E4V_B_X_COLOR, ORIG_E4V_B_X_COLOR, NEW_E4V_B_X_COLOR),
+    ):
+        assert len(orig) == len(new)
+        actual = bytes(d[off:off + len(orig)])
+        assert actual == orig, f"Unexpected bytes at {label} (0x{off:x}): {actual.hex()}"
+        d[off:off + len(new)] = new
+        print(f"Patched classes.dex: {label} at 0x{off:x}")
+
     out, chk = finalize_dex(d)
     print(f"  -> classes.dex ({len(out)} B, checksum=0x{chk:08x})")
     return out
@@ -589,6 +722,18 @@ def patch_classes3(raw_bytes):
     )
     d[OFF_PE_B_X1:OFF_PE_B_X1 + len(NEW_PE_B_X1)] = NEW_PE_B_X1
     print(f"Patched classes3.dex: Pe/b;.x1()Z -> true (unlock OCR) at 0x{OFF_PE_B_X1:x}")
+
+    assert d[OFF_U9_J0_WU:OFF_U9_J0_WU + len(ORIG_U9_J0_WU)] == ORIG_U9_J0_WU, (
+        f"Unexpected bytes at U9/j0;.Wu()V (0x{OFF_U9_J0_WU:x})"
+    )
+    d[OFF_U9_J0_WU:OFF_U9_J0_WU + len(NEW_U9_J0_WU)] = NEW_U9_J0_WU
+    print(f"Patched classes3.dex: U9/j0;.Wu()V isAdded/null guard at 0x{OFF_U9_J0_WU:x}")
+
+    assert d[OFF_U9_J0_BT:OFF_U9_J0_BT + len(ORIG_U9_J0_BT)] == ORIG_U9_J0_BT, (
+        f"Unexpected bytes at U9/j0;.bt(String)V (0x{OFF_U9_J0_BT:x})"
+    )
+    d[OFF_U9_J0_BT:OFF_U9_J0_BT + len(NEW_U9_J0_BT)] = NEW_U9_J0_BT
+    print(f"Patched classes3.dex: U9/j0;.bt(String)V isAdded guard at 0x{OFF_U9_J0_BT:x}")
 
     out, chk = finalize_dex(d)
     print(f"  -> classes3.dex ({len(out)} B, checksum=0x{chk:08x})")

@@ -18,12 +18,14 @@ This repository ports [`lolipuru/device_xiaomi_myron-miuicamera-leica`](https://
 
 | Base Camera APK | Patcher | Status |
 | :--- | :--- | :--- |
-| **Xiaomi 18 Pro Max (`madrid`) CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`) | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **Recommended (v1.2.2)** — Leica Edition UI (`LCC` + `2:3` ratio), clean hides, color palette (`styleVersion=2`), Street `225` & 200MP fixes, **plus** SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
+| **Xiaomi 18 Pro Max (`madrid`) CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6** (`versionCode=680035006`) | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **Recommended (v1.2.3)** — Leica Edition UI (`LCC` + `2:3` ratio), clean hides, color palette (`styleVersion=2`), Street `225` & 200MP fixes, **Pro preset (`C0`/`C1`) crash & dialog UI fixes**, plus SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
 | **Xiaomi 17 (`pudding`) CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0** (`versionCode=670007100`) | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **Stable (v1.1.0)** — Previous stable base with SuperMoon (`188`), Cinematic (`227`), ID Card (`182`), OCR, and 11 hidden watermarks |
 
-### What's New in `v1.2.2` (`6.8.003500.6` from `madrid`)
+### What's New in `v1.2.3` (`6.8.003500.6` from `madrid`)
 
 | Area | Status | Method |
+| :--- | :--- | :--- |
+| **Pro preset (`C0`/`C1`) crash & dialog UI fixes** | Verified | `classes3.dex`: guards `U9/j0;.Wu()V` (`0x2c7a34`, `isAdded()` + `V`/`O` null checks) and `U9/j0;.bt(String)V` (`0x2c7d0c`, `isAdded()`) against `IllegalStateException` on rapid exit after saving. `classes.dex`: fixes `E4/v$a;.i` (`0x221f38`, divider `-6 → -9`) and `E4/v$b;.v` (`0x222774`, Palette V2 split `-5 → -8`) so all 8 palette items show icons & divider sits below Metering Mode; swaps `0x7f06038e` (`#3d000000`) → `0x7f060b14` (`style_dialog_text`, `#80000000` day / `#66ffffff` night) in `E4/v$b.{v,x}` |
 | :--- | :--- | :--- |
 | **11 hidden watermarks (`WmUnlock`)** | Verified | `classes.dex`: adds `com.android.camera.compat.WmUnlock` and guards all 10 `LimitationUtil` predicates (`LGg/{t..C};.invoke`, located by `.class` header for APFS safety) to keep Leica `2, 88–92, 104, 111` + CN tag `9, 10, 11` (15 Leica watermarks visible in Settings incl. cloud-synced ones) |
 | **SuperMoon (`188`) & Cinematic (`227`)** | Verified | Unfinals `U3()` & `w1()` in `classes3.dex`; overrides `Myron.U3() → true` (`MoonModuleEntry`) and `Myron.w1() → true` (`Pe.b.O()`) in `classes11.dex` |
@@ -79,12 +81,14 @@ For full `.so` patch offsets, module layout, `nomount` upgrade notes, and the le
 
 | 底包相机 APK | 补丁脚本 | 状态 |
 | :--- | :--- | :--- |
-| **小米 18 Pro Max（`madrid`）CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`） | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **推荐（v1.2.2）** — 徕卡版 UI（`LCC` + `2:3` 画幅）、洁癖隐藏、调色盘（`styleVersion=2`）、修复街拍 `225` 与 2 亿 `175` 闪退，**并已迁移**超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR 及 11 款隐藏水印 |
+| **小米 18 Pro Max（`madrid`）CN `OS4.0.100.5.XEOCNXM` — `MiuiCamera.apk` v6.8.003500.6**（`versionCode=680035006`） | [`hyperos4-ksu/patch_miuicamera_6.8.003500.py`](hyperos4-ksu/patch_miuicamera_6.8.003500.py) | **推荐（v1.2.3）** — 徕卡版 UI（`LCC` + `2:3` 画幅）、洁癖隐藏、调色盘（`styleVersion=2`）、修复街拍 `225` 与 2 亿 `175` 闪退、**修复专业模式参数预设（`C0`/`C1`）闪退与新建弹窗 UI 错位/文字发淡**，并已迁移超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR 及 11 款隐藏水印 |
 | **小米 17（`pudding`）CN `OS4.0.8.0.XPCCNXM` — `MiuiCamera.apk` v6.7.000710.0**（`versionCode=670007100`） | [`hyperos4-ksu/patch_miuicamera_6.7.000710.py`](hyperos4-ksu/patch_miuicamera_6.7.000710.py) | **稳定版（v1.1.0）** — 上一稳定底包，含超级月亮（`188`）、电影模式（`227`）、拍身份证（`182`）、OCR、11 款隐藏水印 |
 
-### `v1.2.2` 更新内容（`madrid` `6.8.003500.6`）
+### `v1.2.3` 更新内容（`madrid` `6.8.003500.6`）
 
 | 分类 | 状态 | 实现方式 |
+| :--- | :--- | :--- |
+| **专业模式参数预设（`C0`/`C1`）闪退与弹窗 UI 修复** | 已验证 | `classes3.dex`：在 `U9/j0;.Wu()V`（`0x2c7a34`，`isAdded()` + `V`/`O` 判空）与 `U9/j0;.bt(String)V`（`0x2c7d0c`，`isAdded()`）补充生命周期保护，修复保存后立即退出/重载引发的 `IllegalStateException`。`classes.dex`：修补 `E4/v$a;.i`（`0x221f38`，分隔线 `-6 → -9`）与 `E4/v$b;.v`（`0x222774`，调色盘分段 `-5 → -8`），恢复饱和度/影调/柔光图标并将横线移回「测光模式」下方；`E4/v$b.{v,x}` 文本/图标色从 `0x7f06038e`（`#3d000000`）改为 `0x7f060b14`（`style_dialog_text`，日间 `#80000000` / 夜间 `#66ffffff`） |
 | :--- | :--- | :--- |
 | **11 款隐藏水印（`WmUnlock`）** | 已验证 | `classes.dex`：注入 `com.android.camera.compat.WmUnlock` 并拦截全部 10 个 `LimitationUtil` 过滤器 `LGg/{t..C};.invoke`（按 `.class` 头匹配，兼容 APFS），放行徕卡 `2, 88–92, 104, 111` 与 CN 标签 `9, 10, 11`（实测设置页显示 15 款徕卡水印含云端项） |
 | **超级月亮（`188`）与电影模式（`227`）** | 已验证 | `classes3.dex` 解除 `U3()` 与 `w1()` `final`，在 `classes11.dex` 覆写 `Myron.U3() → true`（`MoonModuleEntry`）与 `Myron.w1() → true`（`Pe.b.O()`） |
